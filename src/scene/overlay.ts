@@ -235,6 +235,11 @@ export function drawOverlay(
     ctx.globalAlpha = state.outroAlpha
     const placed: { x: number; y: number }[] = []
     const seen = new Set<string>()
+    ctx.font = `400 ${104 * k}px ${SERIF}`
+    const lines = wrap(ctx, film.title, maxText).slice(0, 2)
+    // Place names stay out of the title at the top and the mileage block at the bottom.
+    const labelTop = (360 + 104 * (lines.length - 1) + 70) * k
+    const labelBottom = 1205 * k
     ctx.font = `600 ${38 * k}px ${SANS}`
     film.stops.forEach((stop, i) => {
       const pt = points[i]
@@ -243,6 +248,7 @@ export function drawOverlay(
       const flip = pt.x + 30 * k + ctx.measureText(stop.name).width > w - margin * 0.5
       const lx = flip ? pt.x - 30 * k : pt.x + 30 * k
       const ly = pt.y - 4 * k
+      if (ly < labelTop || ly > labelBottom) return
       if (placed.some((q) => Math.abs(q.x - lx) < 220 * k && Math.abs(q.y - ly) < 52 * k)) return
       seen.add(stop.name)
       placed.push({ x: lx, y: ly })
@@ -260,7 +266,6 @@ export function drawOverlay(
     ctx.textBaseline = 'alphabetic'
     ctx.fillStyle = css(p.text)
     ctx.font = `400 ${104 * k}px ${SERIF}`
-    const lines = wrap(ctx, film.title, maxText).slice(0, 2)
     let y = 360 * k
     for (const line of lines) {
       ctx.fillText(line, w / 2, y)
@@ -276,7 +281,7 @@ export function drawOverlay(
     const grow = easeOutCubic(state.outroAlpha)
     ctx.fillStyle = css(p.textMuted)
     ctx.font = `600 ${32 * k}px ${SANS}`
-    ctx.fillText(`Miles travelled · ${film.spanLabel}`, w / 2, 1262 * k)
+    ctx.fillText(film.spanLabel ? `Miles travelled · ${film.spanLabel}` : 'Miles travelled', w / 2, 1262 * k)
     ctx.fillStyle = css(p.text)
     steadyNumber(ctx, formatCount(film.totalMiles * grow), w / 2, 1440 * k, 216 * k, 'center')
 

@@ -144,15 +144,13 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
     <dialog
       ref={dialogRef}
       className="dialog"
-      aria-labelledby="export-title"
+      aria-label="Export video"
       onCancel={(e) => {
         // Escape should not silently throw away a half-finished render.
         if (status.kind === 'running') e.preventDefault()
       }}
       onClose={onClose}
     >
-      <h2 id="export-title">Export video</h2>
-
       {status.kind === 'ready' && (
         <>
           <div className="settings">
@@ -189,10 +187,6 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
                 aria-valuetext={`${formatClock(seconds)}, ${Number(speed.toFixed(2))} times speed`}
                 onChange={(e) => onSettings({ ...settings, pace: Number(e.target.value) })}
               />
-              <div className="setting-ends" aria-hidden>
-                <span>Shorter, faster</span>
-                <span>Longer, slower</span>
-              </div>
             </div>
             <Choice
               legend="File type"
@@ -211,13 +205,12 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
               This browser cannot encode {format.label} at {size.width} by {size.height}. Pick a smaller size or another file type.
             </p>
           )}
-          <p className="dialog-note">No sound. The video is made on this device. Nothing is uploaded.</p>
           <div className="dialog-actions">
             <button className="button button-soft" onClick={() => dialogRef.current?.close()}>
               Not now
             </button>
             <button className="button button-primary" onClick={run} disabled={supported !== true} autoFocus>
-              Make the video
+              Export
             </button>
           </div>
         </>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_TRIP, SAMPLE_TRIP, type Stop, type Trip, firstDateConflict, formatDate, formatDateRange, formatMiles, monthsBefore, stopsInSpan, tripDays, tripReducer } from './trip'
+import { EMPTY_TRIP, SAMPLE_TRIP, type Stop, type Trip, firstDateConflict, formatDate, formatDateRange, formatMiles, mergeRepeats, monthsBefore, stopsInSpan, tripDays, tripReducer } from './trip'
 
 const place = (name: string, lat: number, lon: number) => ({ name, country: 'XX', lat, lon })
 
@@ -86,5 +86,21 @@ describe('mileage span', () => {
   })
   it('changes the span through the reducer', () => {
     expect(tripReducer(SAMPLE_TRIP, { type: 'setSpan', months: 6 }).spanMonths).toBe(6)
+  })
+})
+
+describe('repeated stops', () => {
+  const stop = (id: string, lat: number, lon: number, date: string | null, mode: 'plane' | 'car' = 'plane') => ({ id, name: id, country: 'US', lat, lon, date, modeToNext: mode })
+  it('joins the same place twice in a row and keeps other stops', () => {
+    const merged = mergeRepeats([stop('a', 1, 1, null), stop('a2', 1, 1, '2026-05-02', 'car'), stop('b', 2, 2, null)])
+    expect(merged.map((s) => s.id)).toEqual(['a', 'b'])
+    expect(merged[0].date).toBe('2026-05-02')
+    expect(merged[0].modeToNext).toBe('car')
+  })
+  it('keeps a return to an earlier place when another stop is between', () => {
+    expect(mergeRepeats([stop('a', 1, 1, null), stop('b', 2, 2, null), stop('a2', 1, 1, null)])).toHaveLength(3)
+  })
+  it('joins a run of three', () => {
+    expect(mergeRepeats([stop('a', 1, 1, '2026-01-01'), stop('a2', 1, 1, '2026-01-05'), stop('a3', 1, 1, null)])).toHaveLength(1)
   })
 })

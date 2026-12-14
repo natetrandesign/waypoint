@@ -31,6 +31,7 @@ import {
   stopsInSpan,
   totalKm,
   legDistanceKm,
+  samePlace,
 } from '../state/trip'
 
 const MODE_ICON = { plane: Plane, car: CarFront, train: TrainFront, boat: Sailboat } as const
@@ -50,7 +51,8 @@ function legWarning(a: Stop, b: Stop, mode: Mode): string | null {
 
 function ModePicker({ stop, next, dispatch }: { stop: Stop; next: Stop; dispatch: Dispatch<TripAction> }) {
   const km = legDistanceKm(stop, next)
-  const warning = useMemo(() => legWarning(stop, next, stop.modeToNext), [stop, next])
+  const repeat = samePlace(stop, next)
+  const warning = useMemo(() => (repeat ? null : legWarning(stop, next, stop.modeToNext)), [stop, next, repeat])
   const name = useId()
   return (
     <div className="leg">
@@ -80,6 +82,7 @@ function ModePicker({ stop, next, dispatch }: { stop: Stop; next: Stop; dispatch
           })}
         </fieldset>
         <span className="leg-distance">{formatMiles(km)}</span>
+        {repeat && <p className="leg-warning">Same place as the stop before. The video shows them as one stop.</p>}
         {warning && <p className="leg-warning">{warning}</p>}
       </div>
     </div>

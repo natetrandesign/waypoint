@@ -266,7 +266,6 @@ fieldset.setting > .setting-label { margin-bottom: 8px; }
 .setting-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .setting-value { display: inline-flex; align-items: baseline; gap: 8px; padding: 0 4px; font-family: var(--serif); font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
 .setting-aside { font-family: var(--sans); font-size: 13px; color: var(--ink-muted); }
-.setting-ends { display: flex; justify-content: space-between; padding: 0 4px; font-size: 12px; color: var(--ink-faint); }
 .setting .scrubber { width: 100%; }
 .segmented-wide { display: flex; background: var(--surface); }
 .segmented-wide .segment { flex: 1; }

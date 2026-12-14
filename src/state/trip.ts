@@ -125,6 +125,22 @@ export function totalKm(stops: readonly Stop[]): number {
 }
 
 /** Whole days from the first dated stop to the last, inclusive. Null when fewer than two dates. */
+export const samePlace = (a: Stop, b: Stop) => a.lat === b.lat && a.lon === b.lon
+
+/**
+ * Joins stops that repeat the place right before them. There is nothing to travel between them, so
+ * the film shows one stop. The joined stop keeps the first date given and the way onward of the last.
+ */
+export function mergeRepeats(stops: readonly Stop[]): Stop[] {
+  const merged: Stop[] = []
+  for (const stop of stops) {
+    const last = merged[merged.length - 1]
+    if (last && samePlace(last, stop)) merged[merged.length - 1] = { ...last, date: last.date ?? stop.date, modeToNext: stop.modeToNext }
+    else merged.push(stop)
+  }
+  return merged
+}
+
 export function tripDays(stops: readonly Stop[]): number | null {
   const dates = stops.map((s) => s.date).filter((d): d is string => !!d).sort()
   if (dates.length < 2) return null
