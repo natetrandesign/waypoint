@@ -1,7 +1,7 @@
 // Everything a frame needs besides the time: the timeline plus the words that go on screen.
 import { type Vec3, toUnit } from '../geo/math'
 import { type LocationSample, countryName, loadCities, sampleLocations } from '../geo/places'
-import { MODES, type Mode, type Trip, formatDate, formatDateRange, formatMiles, kmToMiles, legDistanceKm, mergeRepeats, stopsInSpan, tripDays } from '../state/trip'
+import { MODES, type Mode, type Trip, formatDate, formatDateRange, autoTitle, formatMiles, kmToMiles, legDistanceKm, mergeRepeats, placeCount, stopsInSpan, tripDays } from '../state/trip'
 import { type Timeline, type Tuning, buildTimeline } from './timeline'
 
 export interface FilmStop {
@@ -71,11 +71,12 @@ export async function buildFilm(full: Trip, tuning: Tuning): Promise<Film | null
   }
   const milesByMode = MODES.map((mode) => ({ mode, miles: legs.filter((l) => l.mode === mode).reduce((sum, l) => sum + l.miles, 0) })).filter((m) => m.miles >= 0.5)
   const days = tripDays(trip.stops)
-  const stats = [{ value: String(trip.stops.length), label: trip.stops.length === 1 ? 'stop' : 'stops' }]
+  const places = placeCount(trip.stops)
+  const stats = [{ value: String(places), label: places === 1 ? 'place' : 'places' }]
   if (days) stats.push({ value: String(days), label: 'days' })
   return {
     timeline,
-    title: trip.title.trim() || 'My trip',
+    title: trip.title.trim() || autoTitle(trip.stops),
     dateRange: formatDateRange(trip.stops),
     stops: trip.stops.map((s) => ({ name: s.name, country: countryName(s.country), date: s.date ? formatDate(s.date) : null })),
     legs,

@@ -11,6 +11,8 @@ export interface City {
   lat: number
   lon: number
   population: number
+  /** State or similar, where the data has a readable code. */
+  region?: string
   unit: Vec3
 }
 
@@ -77,7 +79,7 @@ export function waterAt(lat: number, lon: number): string {
   return 'Open water'
 }
 
-type CityRow = [string, string, number, number, number]
+type CityRow = [string, string, number, number, number, string?]
 let cityCache: City[] | null = null
 let normCache: string[] | null = null
 
@@ -86,18 +88,21 @@ const normalizeName = (s: string) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
+    .replace(/[.,']/g, '')
+    .replace(/[-\s]+/g, ' ')
     .trim()
 
 /** Cities with 15,000 people or more, largest first. Loaded on demand because the file is about 1 MB. */
 export async function loadCities(): Promise<City[]> {
   if (cityCache) return cityCache
   const rows = (await import('../data/cities.json')).default as unknown as CityRow[]
-  cityCache = rows.map(([name, country, lat, lon, population]) => ({
+  cityCache = rows.map(([name, country, lat, lon, population, region]) => ({
     name,
     country,
     lat,
     lon,
     population,
+    region,
     unit: toUnit(lat, lon),
   }))
   return cityCache
@@ -107,15 +112,94 @@ export function searchCities(cities: readonly City[], query: string, limit = 8):
   const q = normalizeName(query)
   if (q.length < 2) return []
   if (!normCache || normCache.length !== cities.length) normCache = cities.map((c) => normalizeName(c.name))
+  const alias = ALIASES[q]
+  const named: City[] = []
   const starts: City[] = []
   const contains: City[] = []
   // Cities are sorted by population, so the first matches are the best known ones.
   for (let i = 0; i < cities.length && starts.length < limit; i++) {
     const n = normCache[i]
-    if (n.startsWith(q)) starts.push(cities[i])
+    if (alias && n === alias) named.push(cities[i])
+    else if (n.startsWith(q)) starts.push(cities[i])
     else if (contains.length < limit && n.includes(q)) contains.push(cities[i])
   }
-  return starts.concat(contains).slice(0, limit)
+  const found = named.concat(starts, contains)
+  if (found.length > 0 || q.length < 4) return found.slice(0, limit)
+
+  // Nothing matched as typed. Look for names one or two slips away, so "Sprngfield" still finds Springfield.
+  const allowed = q.length >= 8 ? 2 : 1
+  const close: { city: City; distance: number }[] = []
+  for (let i = 0; i < cities.length; i++) {
+    const n = normCache[i]
+    if (Math.abs(n.length - q.length) > allowed && n.length < q.length) continue
+    const distance = Math.min(editDistance(q, n, allowed), editDistance(q, n.slice(0, q.length), allowed))
+    if (distance <= allowed) close.push({ city: cities[i], distance })
+  }
+  // Array sort is stable, so within a distance the larger city stays first.
+  return close.sort((a, b) => a.distance - b.distance).slice(0, limit).map((c) => c.city)
+}
+
+/** Names people type that the city list spells another way. Keys and values are in normalised form. */
+const ALIASES: Record<string, string> = {
+  nyc: 'new york city',
+  ny: 'new york city',
+  la: 'los angeles',
+  sf: 'san francisco',
+  dc: 'washington dc',
+  'washington dc': 'washington dc',
+  vegas: 'las vegas',
+  philly: 'philadelphia',
+  nola: 'new orleans',
+  munchen: 'munich',
+  muenchen: 'munich',
+  koln: 'cologne',
+  koeln: 'cologne',
+  wien: 'vienna',
+  roma: 'rome',
+  firenze: 'florence',
+  venezia: 'venice',
+  milano: 'milan',
+  napoli: 'naples',
+  torino: 'turin',
+  lisboa: 'lisbon',
+  praha: 'prague',
+  warszawa: 'warsaw',
+  moskva: 'moscow',
+  kobenhavn: 'copenhagen',
+  bruxelles: 'brussels',
+  geneve: 'geneva',
+  sevilla: 'seville',
+  saigon: 'ho chi minh city',
+  bombay: 'mumbai',
+  peking: 'beijing',
+}
+export const CITY_ALIASES: Readonly<Record<string, string>> = ALIASES
+
+/** Edits (insert, delete, swap one letter, or two neighbours trading places) to turn a into b. Stops counting past max. */
+export function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1
+  let prev2: number[] = []
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i]
+    let best = i
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      let v = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1)
+      row.push(v)
+      if (v < best) best = v
+    }
+    if (best > max) return max + 1
+    prev2 = prev
+    prev = row
+  }
+  return prev[b.length]
+}
+
+/** "IL, United States" where a region is known, otherwise the country. */
+export function placeLine(country: string, region?: string): string {
+  return region ? `${region}, ${countryName(country)}` : countryName(country)
 }
 
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' })

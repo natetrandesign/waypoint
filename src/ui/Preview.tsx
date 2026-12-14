@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Pause, Play, RotateCcw } from 'lucide-react'
 import type { Film } from '../scene/film'
 import { SANS, SERIF } from '../scene/overlay'
 import type { Palette } from '../scene/palette'
 import { Stage } from '../scene/stage'
 import { sampleTimeline } from '../scene/timeline'
+import { PACE_MAX, PACE_MIN, PACE_STEP } from '../export/settings'
 
 const PREVIEW_WIDTH = 720
 const PREVIEW_HEIGHT = 1280
@@ -16,11 +17,15 @@ interface Props {
   stopCount: number
   /** Clip length as a share of the natural length. Playback runs at 1 / pace. */
   pace: number
+  onPace: (pace: number) => void
+  /** False while the preview is off screen, as on a phone showing the trip tab. */
+  visible: boolean
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
-export function Preview({ film, palette, streakStrength, stopCount, pace }: Props) {
+export function Preview({ film, palette, streakStrength, stopCount, pace, onPace, visible }: Props) {
+  const paceId = useId()
   const frameRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage | null>(null)
   const filmRef = useRef<Film | null>(film)
@@ -143,6 +148,18 @@ export function Preview({ film, palette, streakStrength, stopCount, pace }: Prop
     dirtyRef.current = true
   }
 
+  // Off screen the film pauses. Coming back on screen, it plays from the start.
+  const wasVisible = useRef(visible)
+  useEffect(() => {
+    if (visible === wasVisible.current) return
+    wasVisible.current = visible
+    if (!visible) setPlayingBoth(false)
+    else if (filmRef.current) {
+      seek(0)
+      setPlayingBoth(true)
+    }
+  })
+
   if (error) {
     return (
       <p className="notice notice-error" role="alert">
@@ -190,6 +207,26 @@ export function Preview({ film, palette, streakStrength, stopCount, pace }: Prop
           {clock(time * pace)} / {clock(duration * pace)}
         </span>
       </div>
+      {film && stopCount >= 2 && (
+        <div className="clip">
+          <div className="clip-head">
+            <label htmlFor={paceId}>Clip length</label>
+            <span className="clip-value">{clock(duration * pace)}</span>
+          </div>
+          <input
+            id={paceId}
+            className="scrubber"
+            type="range"
+            min={PACE_MIN}
+            max={PACE_MAX}
+            step={PACE_STEP}
+            value={pace}
+            aria-valuetext={`${clock(duration * pace)} long`}
+            onChange={(e) => onPace(Number(e.target.value))}
+          />
+          {duration * pace > 60 && <p className="clip-note">Over a minute long. Drag left for a shorter, faster video.</p>}
+        </div>
+      )}
     </div>
   )
 }

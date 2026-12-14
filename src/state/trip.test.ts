@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_TRIP, SAMPLE_TRIP, type Stop, type Trip, firstDateConflict, formatDate, formatDateRange, formatMiles, mergeRepeats, monthsBefore, stopsInSpan, tripDays, tripReducer } from './trip'
+import { EMPTY_TRIP, SAMPLE_TRIP, type Stop, type Trip, firstDateConflict, formatDate, formatDateRange, autoTitle, defaultMode, formatMiles, mergeRepeats, placeCount, monthsBefore, stopsInSpan, tripDays, tripReducer } from './trip'
 
 const place = (name: string, lat: number, lon: number) => ({ name, country: 'XX', lat, lon })
 
@@ -102,5 +102,32 @@ describe('repeated stops', () => {
   })
   it('joins a run of three', () => {
     expect(mergeRepeats([stop('a', 1, 1, '2026-01-01'), stop('a2', 1, 1, '2026-01-05'), stop('a3', 1, 1, null)])).toHaveLength(1)
+  })
+})
+
+describe('first guess at travel mode', () => {
+  it('keeps a road trip on the road for long drives', () => {
+    expect(defaultMode('car', 1200, 0)).toBe('car')
+    expect(defaultMode(null, 1200, 0)).toBe('plane')
+    expect(defaultMode('car', 2500, 0)).toBe('plane')
+  })
+  it('flies across open water', () => {
+    expect(defaultMode('car', 300, 0.8)).toBe('plane')
+  })
+  it('drives a short first leg', () => {
+    expect(defaultMode(null, 180, 0.1)).toBe('car')
+  })
+})
+
+describe('places and titles', () => {
+  const stop = (name: string, lat: number, lon: number) => ({ id: name + lat, name, country: 'US', lat, lon, date: null, modeToNext: 'plane' as const })
+  const loop = [stop('San Francisco', 37.8, -122.4), stop('Tokyo', 35.7, 139.7), stop('San Francisco', 37.8, -122.4)]
+  it('does not count the return home as a new place', () => {
+    expect(placeCount(loop)).toBe(2)
+  })
+  it('names an untitled trip from its stops', () => {
+    expect(autoTitle(loop)).toBe('San Francisco round trip')
+    expect(autoTitle(loop.slice(0, 2))).toBe('San Francisco to Tokyo')
+    expect(autoTitle([])).toBe('My trip')
   })
 })

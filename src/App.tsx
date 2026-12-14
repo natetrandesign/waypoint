@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from 'react'
+import { useEffect, useMemo, useReducer, useState, useSyncExternalStore } from 'react'
 import { Download } from 'lucide-react'
 import { loadExportSettings, saveExportSettings } from './export/settings'
 import { type Film, buildFilm } from './scene/film'
@@ -12,6 +12,14 @@ import { TunePanel } from './ui/TunePanel'
 
 const showTune = new URLSearchParams(window.location.search).has('tune')
 
+// On a phone the trip and the video each get the whole screen, switched by two tabs.
+const narrowQuery = window.matchMedia('(max-width: 900px)')
+const subscribeNarrow = (onChange: () => void) => {
+  narrowQuery.addEventListener('change', onChange)
+  return () => narrowQuery.removeEventListener('change', onChange)
+}
+type View = 'trip' | 'video'
+
 export function App() {
   const [trip, dispatch] = useReducer(tripReducer, undefined, loadTrip)
   const [tuning, setTuning] = useState<Tuning>(DEFAULT_TUNING)
@@ -21,6 +29,8 @@ export function App() {
   const [exporting, setExporting] = useState(false)
   const [exportSettings, setExportSettings] = useState(loadExportSettings)
   const palette = PALETTES[paletteId]
+  const narrow = useSyncExternalStore(subscribeNarrow, () => narrowQuery.matches)
+  const [view, setView] = useState<View>('trip')
 
   useEffect(() => saveTrip(trip), [trip])
   useEffect(() => saveExportSettings(exportSettings), [exportSettings])
@@ -42,7 +52,8 @@ export function App() {
     }
   }, [trip, tuning])
 
-  const canExport = useMemo(() => !!film && trip.stops.length >= 2, [film, trip.stops.length])
+  // The film can hold fewer stops than the trip: a span leaves some out, and repeats are joined.
+  const canExport = useMemo(() => !!film && film.stops.length >= 2, [film])
 
   return (
     <div className="app">
@@ -58,11 +69,18 @@ export function App() {
           title={canExport ? undefined : 'Add at least two stops to export'}
         >
           <Download size={18} strokeWidth={2.2} aria-hidden />
-          Export video
+          Export<span className="wide-only"> video</span>
         </button>
+        <nav className="viewtabs" aria-label="Screen">
+          {(['trip', 'video'] as const).map((v) => (
+            <button key={v} className="viewtab" aria-pressed={view === v} onClick={() => setView(v)}>
+              {v === 'trip' ? 'Trip' : 'Video'}
+            </button>
+          ))}
+        </nav>
       </header>
 
-      <main className="workspace">
+      <main className="workspace" data-view={view}>
         <Editor trip={trip} dispatch={dispatch} />
         <section className="stagepane" aria-label="Preview">
           {filmError ? (
@@ -70,7 +88,8 @@ export function App() {
               The preview could not be built. {filmError}
             </p>
           ) : (
-            <Preview film={film} palette={palette} streakStrength={tuning.streaks} stopCount={trip.stops.length} pace={exportSettings.pace} />
+            <Preview film={film} palette={palette} streakStrength={tuning.streaks} stopCount={film ? film.stops.length : trip.stops.length} pace={exportSettings.pace}
+              onPace={(pace) => setExportSettings((s) => ({ ...s, pace }))} visible={!narrow || view === 'video'} />
           )}
         </section>
         {showTune && (

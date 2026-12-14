@@ -14,7 +14,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from '@dnd-kit/utilities'
 import { CarFront, GripVertical, Plane, Sailboat, Search, TrainFront, Trash2 } from 'lucide-react'
 import { toUnit } from '../geo/math'
-import { type City, countryName, loadCities, searchCities, waterShare } from '../geo/places'
+import { type City, loadCities, placeLine, searchCities, waterShare } from '../geo/places'
 import {
   EMPTY_TRIP,
   MODES,
@@ -28,10 +28,13 @@ import {
   formatDate,
   formatMiles,
   SPANS,
+  autoTitle,
   stopsInSpan,
   totalKm,
   legDistanceKm,
   samePlace,
+  WATER_CROSSING,
+  WATER_MIN_KM,
 } from '../state/trip'
 
 const MODE_ICON = { plane: Plane, car: CarFront, train: TrainFront, boat: Sailboat } as const
@@ -46,7 +49,7 @@ function legWarning(a: Stop, b: Stop, mode: Mode): string | null {
   if (mode === 'plane') return null
   const water = waterShare(toUnit(a.lat, a.lon), toUnit(b.lat, b.lon))
   if (mode === 'boat') return water < 0.3 ? 'This boat leg runs mostly over land.' : null
-  return water > 0.25 ? `This ${mode} leg crosses open water. Plane or boat may fit better.` : null
+  return water > WATER_CROSSING && legDistanceKm(a, b) >= WATER_MIN_KM ? `This ${mode} leg crosses open water. Plane or boat may fit better.` : null
 }
 
 function ModePicker({ stop, next, dispatch }: { stop: Stop; next: Stop; dispatch: Dispatch<TripAction> }) {
@@ -103,7 +106,7 @@ function StopItem({ stop, index, next, outside, dispatch }: { stop: Stop; index:
         </span>
         <div className="stop-place">
           <span className="stop-name">{stop.name}</span>
-          <span className="stop-country">{outside ? 'Outside the span' : countryName(stop.country)}</span>
+          <span className="stop-country">{outside ? 'Outside the span' : placeLine(stop.country, stop.region)}</span>
         </div>
         <div className="stop-date">
           <label htmlFor={dateId}>Arrived</label>
@@ -127,34 +130,48 @@ function SpanPicker({ trip, dispatch }: { trip: Trip; dispatch: Dispatch<TripAct
   const span = useMemo(() => stopsInSpan(trip), [trip])
   const name = useId()
   const left = span.outside.size
+  const dated = span.from !== null && span.to !== null
   return (
     <div className="span">
       <div className="span-head">
         <span className="span-label">Miles travelled</span>
         <span className="span-total">{formatMiles(totalKm(span.stops))}</span>
       </div>
-      <fieldset className="segmented segmented-fill">
-        <legend className="visually-hidden">Count miles over the last</legend>
-        {SPANS.map((months) => (
-          <label key={months} className="segment">
-            <input type="radio" name={name} value={months} checked={trip.spanMonths === months} onChange={() => dispatch({ type: 'setSpan', months })} />
-            <span>{months} months</span>
-          </label>
-        ))}
-      </fieldset>
+      {/* The span only means something once a stop has a date, so the choice stays hidden until then. */}
+      {dated && (
+        <fieldset className="segmented segmented-fill">
+          <legend className="visually-hidden">Count miles over the last</legend>
+          {SPANS.map((months) => (
+            <label key={months} className="segment">
+              <input type="radio" name={name} value={months} checked={trip.spanMonths === months} onChange={() => dispatch({ type: 'setSpan', months })} />
+              <span>
+                {months} mo<span className="visually-hidden">nths</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <p className="span-note">
-        {span.from && span.to ? `Counting ${formatDate(span.from)} to ${formatDate(span.to)}.` : 'Add a date to any stop to count miles over a span.'}
+        {span.from && span.to
+          ? `Counting ${formatDate(span.from)} to ${formatDate(span.to)}.`
+          : 'Add dates to your stops to count miles over the last 3, 6, 9 or 12 months.'}
         {left > 0 && ` ${left} earlier ${left === 1 ? 'stop is' : 'stops are'} left out of the video.`}
       </p>
+      {left > 0 && span.stops.length < 2 && (
+        <p className="span-note span-alert" role="status">
+          Only one stop is inside this span, so there is no journey to show. Pick a longer span.
+        </p>
+      )}
     </div>
   )
 }
 
-function PlaceSearch({ dispatch, autoFocus }: { dispatch: Dispatch<TripAction>; autoFocus: boolean }) {
+function PlaceSearch({ dispatch, autoFocus, count }: { dispatch: Dispatch<TripAction>; autoFocus: boolean; count: number }) {
   const [query, setQuery] = useState('')
   const [cities, setCities] = useState<City[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [active, setActive] = useState(0)
+  const [added, setAdded] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const inputId = useId()
   const listId = useId()
@@ -168,7 +185,8 @@ function PlaceSearch({ dispatch, autoFocus }: { dispatch: Dispatch<TripAction>; 
   useEffect(() => setActive(0), [query])
 
   const choose = (c: City) => {
-    dispatch({ type: 'addStop', id: crypto.randomUUID(), place: { name: c.name, country: c.country, lat: c.lat, lon: c.lon } })
+    dispatch({ type: 'addStop', id: crypto.randomUUID(), place: { name: c.name, country: c.country, region: c.region, lat: c.lat, lon: c.lon } })
+    setAdded(`Added ${c.name} as stop ${count + 1}.`)
     setQuery('')
     inputRef.current?.focus()
   }
@@ -207,6 +225,10 @@ function PlaceSearch({ dispatch, autoFocus }: { dispatch: Dispatch<TripAction>; 
           }}
         />
       </div>
+      {/* The new stop joins the end of the list, which can be off screen, so say it here too. */}
+      <p className={added && !query ? 'search-added' : 'visually-hidden'} role="status">
+        {query ? '' : added}
+      </p>
       {loadError && (
         <p className="notice notice-error" role="alert">
           The city list could not load. {loadError}
@@ -216,7 +238,7 @@ function PlaceSearch({ dispatch, autoFocus }: { dispatch: Dispatch<TripAction>; 
         <ul className="results" id={listId} role="listbox" aria-label="Matching cities">
           {!cities && <li className="results-empty">Loading cities</li>}
           {cities && results.length === 0 && (
-            <li className="results-empty">No city found for "{query.trim()}". Try the nearest larger town.</li>
+            <li className="results-empty">No city found for "{query.trim()}". Check the spelling, or try the nearest larger town.</li>
           )}
           {results.map((c, i) => (
             <li
@@ -232,7 +254,7 @@ function PlaceSearch({ dispatch, autoFocus }: { dispatch: Dispatch<TripAction>; 
               }}
             >
               <span className="result-name">{c.name}</span>
-              <span className="result-country">{countryName(c.country)}</span>
+              <span className="result-country">{placeLine(c.country, c.region)}</span>
             </li>
           ))}
         </ul>
@@ -272,28 +294,29 @@ export function Editor({ trip, dispatch }: Props) {
 
   return (
     <section className="editor" aria-label="Itinerary">
-      <div className="field field-title">
-        <label htmlFor={titleId}>Trip title</label>
-        <input
-          id={titleId}
-          type="text"
-          value={trip.title}
-          placeholder="Iberia, May 2026"
-          maxLength={48}
-          onChange={(e) => dispatch({ type: 'setTitle', title: e.target.value })}
-        />
-      </div>
+      <PlaceSearch dispatch={dispatch} autoFocus={trip.stops.length === 0} count={trip.stops.length} />
 
       {trip.stops.length === 0 ? (
         <div className="empty">
           <h2>Where did the trip start?</h2>
-          <p>Add your first stop below, then the next ones in the order you went. Or look at a finished one first.</p>
+          <p>Search for your first stop above, then add the next ones in the order you went. Or look at a finished one first.</p>
           <button className="button button-soft" onClick={() => dispatch({ type: 'replace', trip: SAMPLE_TRIP })}>
             Load the sample trip
           </button>
         </div>
       ) : (
         <>
+          <div className="field field-title">
+            <label htmlFor={titleId}>Trip title</label>
+            <input
+              id={titleId}
+              type="text"
+              value={trip.title}
+              placeholder={autoTitle(trip.stops)}
+              maxLength={48}
+              onChange={(e) => dispatch({ type: 'setTitle', title: e.target.value })}
+            />
+          </div>
           <SpanPicker trip={trip} dispatch={dispatch} />
           {conflict >= 0 && (
             <div className="notice notice-warn" role="status">
@@ -321,8 +344,6 @@ export function Editor({ trip, dispatch }: Props) {
           </DndContext>
         </>
       )}
-
-      <PlaceSearch dispatch={dispatch} autoFocus={trip.stops.length === 0} />
 
       {trip.stops.length > 0 && (
         <div className="editor-foot">

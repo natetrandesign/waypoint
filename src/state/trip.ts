@@ -1,4 +1,5 @@
 import { distanceKm, toUnit } from '../geo/math'
+import { waterShare } from '../geo/places'
 
 export type Mode = 'plane' | 'car' | 'train' | 'boat'
 export const MODES: readonly Mode[] = ['plane', 'car', 'train', 'boat']
@@ -9,6 +10,8 @@ export interface Stop {
   name: string
   /** ISO 3166 two letter country code. */
   country: string
+  /** State or similar, when the city list has one. Tells same-named cities apart. */
+  region?: string
   lat: number
   lon: number
   /** Arrival date as YYYY-MM-DD, or null when not set. */
@@ -31,6 +34,7 @@ export interface Trip {
 export interface PlaceInput {
   name: string
   country: string
+  region?: string
   lat: number
   lon: number
 }
@@ -64,7 +68,20 @@ export const SAMPLE_TRIP: Trip = {
 export const legDistanceKm = (a: Stop, b: Stop) => distanceKm(toUnit(a.lat, a.lon), toUnit(b.lat, b.lon))
 
 /** First guess for a new leg so the traveller only corrects the exceptions. */
-export const defaultModeForKm = (km: number): Mode => (km > 800 ? 'plane' : 'car')
+/** A leg with more than this share of its path over water is treated as a sea crossing. */
+export const WATER_CROSSING = 0.5
+/** Below this length the coarse coastline cannot tell a coast road from a sea crossing, so water is ignored. */
+export const WATER_MIN_KM = 250
+
+/**
+ * First guess at how a new leg was travelled. Long hops and sea crossings fly. Otherwise a trip that
+ * is already going by car or train keeps going that way, so a road trip does not turn into flights.
+ */
+export function defaultMode(previous: Mode | null, km: number, water: number): Mode {
+  if ((water > WATER_CROSSING && km >= WATER_MIN_KM) || km > 1600) return 'plane'
+  if (previous === 'car' || previous === 'train') return previous
+  return km > 800 ? 'plane' : 'car'
+}
 
 export function tripReducer(trip: Trip, action: TripAction): Trip {
   switch (action.type) {
@@ -72,7 +89,11 @@ export function tripReducer(trip: Trip, action: TripAction): Trip {
       const stops = trip.stops.slice()
       const next: Stop = { id: action.id, ...action.place, date: null, modeToNext: 'plane' }
       const prev = stops[stops.length - 1]
-      if (prev) stops[stops.length - 1] = { ...prev, modeToNext: defaultModeForKm(legDistanceKm(prev, next)) }
+      if (prev) {
+        const before = stops.length >= 2 ? stops[stops.length - 2].modeToNext : null
+        const water = samePlace(prev, next) ? 0 : waterShare(toUnit(prev.lat, prev.lon), toUnit(next.lat, next.lon))
+        stops[stops.length - 1] = { ...prev, modeToNext: defaultMode(before, legDistanceKm(prev, next), water) }
+      }
       stops.push(next)
       return { ...trip, stops }
     }
@@ -139,6 +160,18 @@ export function mergeRepeats(stops: readonly Stop[]): Stop[] {
     else merged.push(stop)
   }
   return merged
+}
+
+/** How many different places a list of stops covers. Coming back to the start is not a new place. */
+export const placeCount = (stops: readonly Stop[]) => new Set(stops.map((s) => `${s.lat},${s.lon}`)).size
+
+/** A title for a trip nobody named: "Lisbon to Paris", or "San Francisco round trip" when it ends where it began. */
+export function autoTitle(stops: readonly Stop[]): string {
+  if (stops.length === 0) return 'My trip'
+  const first = stops[0]
+  const last = stops[stops.length - 1]
+  if (stops.length === 1) return first.name
+  return samePlace(first, last) ? `${first.name} round trip` : `${first.name} to ${last.name}`
 }
 
 export function tripDays(stops: readonly Stop[]): number | null {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toUnit } from './math'
-import { countryAt, loadCities, nearestCity, sampleLocations, searchCities, waterAt, waterShare } from './places'
+import { countryAt, editDistance, loadCities, nearestCity, placeLine, sampleLocations, searchCities, waterAt, waterShare } from './places'
 
 describe('places', () => {
   it('finds the country under a point', () => {
@@ -40,5 +40,30 @@ describe('places', () => {
   it('measures how much of a leg is over water', () => {
     expect(waterShare(toUnit(40.42, -3.7), toUnit(48.86, 2.35))).toBeLessThan(0.3)
     expect(waterShare(toUnit(38.72, -9.13), toUnit(40.71, -74.0))).toBeGreaterThan(0.8)
+  })
+})
+
+describe('forgiving search', () => {
+  it('finds a city by a common short name', async () => {
+    const cities = await loadCities()
+    expect(searchCities(cities, 'NYC')[0].name).toBe('New York City')
+    expect(searchCities(cities, 'München')[0].name).toBe('Munich')
+  })
+  it('forgives a slip in spelling', async () => {
+    const cities = await loadCities()
+    expect(searchCities(cities, 'Sprngfield')[0].name).toBe('Springfield')
+    expect(searchCities(cities, 'Barcelnoa')[0].name).toBe('Barcelona')
+  })
+  it('still finds nothing for nonsense', async () => {
+    expect(searchCities(await loadCities(), 'qqqqzzzz')).toEqual([])
+  })
+  it('tells same-named cities apart by region', async () => {
+    const lines = searchCities(await loadCities(), 'Springfield').map((c) => placeLine(c.country, c.region))
+    expect(new Set(lines).size).toBe(lines.length)
+  })
+  it('counts edits', () => {
+    expect(editDistance('sprngfield', 'springfield', 2)).toBe(1)
+    expect(editDistance('barcelnoa', 'barcelona', 2)).toBe(1)
+    expect(editDistance('abc', 'xyz', 1)).toBe(2)
   })
 })

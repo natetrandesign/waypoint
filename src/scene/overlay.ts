@@ -239,7 +239,7 @@ export function drawOverlay(
     const lines = wrap(ctx, film.title, maxText).slice(0, 2)
     // Place names stay out of the title at the top and the mileage block at the bottom.
     const labelTop = (360 + 104 * (lines.length - 1) + 70) * k
-    const labelBottom = 1205 * k
+    const labelBottom = film.totalMiles > 0 ? 1205 * k : 1560 * k
     ctx.font = `600 ${38 * k}px ${SANS}`
     film.stops.forEach((stop, i) => {
       const pt = points[i]
@@ -279,13 +279,14 @@ export function drawOverlay(
 
     // The total is the point of the closing card: it counts up, then the bar shows how it was travelled.
     const grow = easeOutCubic(state.outroAlpha)
+    // A single stop has no journey, so there are no miles to show.
+    if (film.totalMiles > 0) {
     ctx.fillStyle = css(p.textMuted)
     ctx.font = `600 ${32 * k}px ${SANS}`
     ctx.fillText(film.spanLabel ? `Miles travelled · ${film.spanLabel}` : 'Miles travelled', w / 2, 1262 * k)
     ctx.fillStyle = css(p.text)
     steadyNumber(ctx, formatCount(film.totalMiles * grow), w / 2, 1440 * k, 216 * k, 'center')
 
-    if (film.totalMiles > 0) {
       const barWidth = maxText - 96 * k
       const barLeft = (w - barWidth) / 2
       const barHeight = 18 * k

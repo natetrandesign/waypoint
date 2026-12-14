@@ -6,8 +6,9 @@ The project started as a study of [mult.dev](https://mult.dev/) and keeps five i
 
 ## What it does
 
-- **Stops and dates.** Search 24,000 cities, add them in order, give each an arrival date. Drag to reorder, or sort by date in one click.
-- **Mode per leg.** Plane, car, train or boat between each pair of stops. A long leg defaults to plane. A boat leg over land or a car leg over water gets a plain warning and still renders.
+- **Phone first.** On a phone the trip and the video each take the whole screen, switched by two tabs. The add-a-stop field stays in reach while the list scrolls. Touch targets are 44 px or more.
+- **Stops and dates.** Search 24,000 cities, add them in order, give each an arrival date. Drag to reorder, or sort by date in one click. Search forgives one or two slips in spelling and knows common short names (NYC, München). Same-named US cities show their state.
+- **Mode per leg.** Plane, car, train or boat between each pair of stops. The first guess flies long hops and sea crossings, and keeps a road or rail trip on the ground for legs up to 1,600 km. A boat leg over land or a car leg over water gets a plain warning and still renders.
 - **Miles over a span.** Pick 3, 6, 9 or 12 months. The window ends at your latest dated stop. Stops before it are left out, and the film counts the miles up leg by leg, then closes on the total with a split by mode.
 - **Terrain.** Shaded relief, contour lines, forest, dry land and snow painted over the country colours, plus lakes, rivers, main roads and state lines that fade in as the camera comes down.
 - **Chase camera.** The film opens on the whole globe, dives to the first stop, then follows each vehicle from behind and to one side. The side alternates per leg.
@@ -60,6 +61,9 @@ No backend, no account, no API key. The trip is saved in the browser's local sto
 - No sound. The whooshes are visual only (a field of view kick and speed streaks).
 - Ground legs follow a great circle, not real roads or rails.
 - Towns under 15,000 people are not in the search.
+- Legs under 250 km ignore water, because the coarse coastline cannot tell a coast road from a crossing. A short ferry hop defaults to car with no warning.
+- Same-named cities outside the US, UK and a few other countries have no region to tell them apart.
+- The phone layout is checked at 375 by 812 in desktop Chrome only. No real iPhone or Safari run yet.
 - The main bundle is about 2 MB before gzip. The exporter is not lazy loaded yet.
 - Not yet tested with real users. See `PROJECT-BRIEF.md` for what is verified and what is not.
 
