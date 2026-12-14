@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useReducer, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useReducer, useState, useSyncExternalStore } from 'react'
 import { Download } from 'lucide-react'
 import { loadExportSettings, saveExportSettings } from './export/settings'
 import { type Film, buildFilm } from './scene/film'
@@ -20,22 +20,6 @@ const subscribeNarrow = (onChange: () => void) => {
 }
 type View = 'trip' | 'video'
 
-// Three looks on trial. The choice is kept on the device, and ?style=night in the address overrides it.
-const STYLES = [
-  { id: 'chart', label: 'Chart' },
-  { id: 'night', label: 'Night' },
-  { id: 'studio', label: 'Studio' },
-] as const
-type StyleId = (typeof STYLES)[number]['id']
-const STYLE_KEY = 'waypoint.style.v1'
-const isStyle = (v: string | null): v is StyleId => STYLES.some((s) => s.id === v)
-function loadStyle(): StyleId {
-  const asked = new URLSearchParams(window.location.search).get('style')
-  if (isStyle(asked)) return asked
-  const saved = localStorage.getItem(STYLE_KEY)
-  return isStyle(saved) ? saved : 'chart'
-}
-
 export function App() {
   const [trip, dispatch] = useReducer(tripReducer, undefined, loadTrip)
   const [tuning, setTuning] = useState<Tuning>(DEFAULT_TUNING)
@@ -47,11 +31,6 @@ export function App() {
   const palette = PALETTES[paletteId]
   const narrow = useSyncExternalStore(subscribeNarrow, () => narrowQuery.matches)
   const [view, setView] = useState<View>('trip')
-  const [style, setStyle] = useState<StyleId>(loadStyle)
-  useLayoutEffect(() => {
-    document.documentElement.dataset.style = style
-    localStorage.setItem(STYLE_KEY, style)
-  }, [style])
 
   useEffect(() => saveTrip(trip), [trip])
   useEffect(() => saveExportSettings(exportSettings), [exportSettings])
@@ -117,17 +96,6 @@ export function App() {
           <TunePanel tuning={tuning} onTuning={setTuning} paletteId={paletteId} onPalette={setPaletteId} />
         )}
       </main>
-
-      <footer className="stylebar">
-        <span id="stylebar-label">Style</span>
-        <div className="stylebar-set" role="group" aria-labelledby="stylebar-label">
-          {STYLES.map((s) => (
-            <button key={s.id} aria-pressed={style === s.id} onClick={() => setStyle(s.id)}>
-              {s.label}
-            </button>
-          ))}
-        </div>
-      </footer>
 
       {exporting && film && (
         <ExportDialog film={film} palette={palette} streakStrength={tuning.streaks} title={trip.title}

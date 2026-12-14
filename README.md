@@ -7,7 +7,7 @@ The project started as a study of [mult.dev](https://mult.dev/) and keeps five i
 ## What it does
 
 - **Phone first.** On a phone the trip and the video each take the whole screen, switched by two tabs. The add-a-stop field stays in reach while the list scrolls. Touch targets are 44 px or more.
-- **Three styles on trial.** Chart (paper, square corners, serif), Night (navy room, pale yellow actions) and Studio (cool white, bold grotesk, soft lift). One palette under all three: a navy close to black as the primary and a pale yellow accent. Switch at the foot of the page or with `?style=night`. The switcher goes once one is chosen.
+- **Look.** Printed-map feel: warm paper, a navy close to black as the primary, one pale yellow accent, small corners, rules instead of shadows, no gradients.
 - **Stops and dates.** Search 24,000 cities, add them in order, give each an arrival date. Drag to reorder, or sort by date in one click. Search forgives one or two slips in spelling and knows common short names (NYC, München). Same-named US cities show their state.
 - **Mode per leg.** Plane, car, train or boat between each pair of stops. The first guess flies long hops and sea crossings, and keeps a road or rail trip on the ground for legs up to 1,600 km. A boat leg over land or a car leg over water gets a plain warning and still renders.
 - **Miles over a span.** Pick 3, 6, 9 or 12 months. The window ends at your latest dated stop. Stops before it are left out, and the film counts the miles up leg by leg, then closes on the total with a split by mode.
