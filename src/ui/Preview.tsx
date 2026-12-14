@@ -14,15 +14,22 @@ interface Props {
   palette: Palette
   streakStrength: number
   stopCount: number
+  /** Clip length as a share of the natural length. Playback runs at 1 / pace. */
+  pace: number
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
-export function Preview({ film, palette, streakStrength, stopCount }: Props) {
+export function Preview({ film, palette, streakStrength, stopCount, pace }: Props) {
   const frameRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage | null>(null)
   const filmRef = useRef<Film | null>(film)
   const timeRef = useRef(0)
+  // Clip length from the export settings. The preview plays at the same speed the file will.
+  const paceRef = useRef(pace)
+  useEffect(() => {
+    paceRef.current = pace
+  }, [pace])
   const playingRef = useRef(false)
   const dirtyRef = useRef(true)
   const [playing, setPlaying] = useState(false)
@@ -70,7 +77,7 @@ export function Preview({ film, palette, streakStrength, stopCount }: Props) {
           return
         }
         if (playingRef.current) {
-          timeRef.current += dt
+          timeRef.current += dt / paceRef.current
           if (timeRef.current >= f.timeline.duration) {
             timeRef.current = f.timeline.duration
             playingRef.current = false
@@ -180,7 +187,7 @@ export function Preview({ film, palette, streakStrength, stopCount }: Props) {
           }}
         />
         <span className="timecode">
-          {clock(time)} / {clock(duration)}
+          {clock(time * pace)} / {clock(duration * pace)}
         </span>
       </div>
     </div>

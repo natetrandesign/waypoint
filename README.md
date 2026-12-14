@@ -1,6 +1,6 @@
 # Waypoint
 
-Turn a trip into a short animated map video. Add your stops, set the dates, pick how you travelled between them, and export a vertical 1080 by 1920 MP4 for Reels or Stories.
+Turn a trip into a short animated map video. Add your stops, set the dates, pick how you travelled between them, and export a vertical video for Reels or Stories.
 
 The project started as a study of [mult.dev](https://mult.dev/) and keeps five ideas from it: a transport mode per leg, an animated route between stops, a camera that follows the vehicle, place names on screen, and a video you can share. The look, the code and the globe are original.
 
@@ -13,7 +13,8 @@ The project started as a study of [mult.dev](https://mult.dev/) and keeps five i
 - **Chase camera.** The film opens on the whole globe, dives to the first stop, then follows each vehicle from behind and to one side. The side alternates per leg.
 - **Where am I.** A ticker shows the country or sea under the vehicle and the nearest city, updated along the leg.
 - **Dates in the film.** Each arrival shows the stop number, the city, the date and the country. The closing card shows the route, total miles and days.
-- **Export.** Frame by frame in the browser, 30 fps, H.264, no upload. A 35 second film took about 7 seconds in Chrome on a recent Mac.
+- **Export.** Frame by frame in the browser, no upload. A 35 second 1080p film took about 7 seconds in Chrome on a recent Mac.
+- **Export settings.** Size (720p, 1080p, 2K, 4K, all vertical 9:16), frames a second (24, 30, 60), clip length (half to one and a half times the natural length, shorter plays faster, and the preview follows), and file type (MP4, MOV, WebM). Options the browser cannot encode are greyed out. Choices are remembered on the device.
 
 ## Run it
 
@@ -42,7 +43,7 @@ The whole film is a pure function of time. `buildTimeline(trip)` lays out the se
 | Globe geometry, palette, vehicles | `src/scene/globe.ts`, `palette.ts`, `vehicles.ts` |
 | Terrain shader and map detail loader | `src/scene/landMaterial.ts`, `detail.ts` |
 | Renderer and on-screen text | `src/scene/stage.ts`, `overlay.ts` |
-| MP4 export | `src/export/exportVideo.ts` |
+| Video export and its settings | `src/export/exportVideo.ts`, `settings.ts` |
 | Editor, preview, export dialog | `src/ui/` |
 
 No backend, no account, no API key. The trip is saved in the browser's local storage and nothing leaves the device.
@@ -54,6 +55,8 @@ No backend, no account, no API key. The trip is saved in the browser's local sto
 - Forest, dry land and snow are estimated from the colours of a satellite image. They are a sketch, not a land cover survey.
 - Roads are main highways only, and coverage is thin in Africa and South America in the source data.
 - Distances are in miles only.
+- Every export option is open to everyone. `settings.ts` marks 2K, 4K and 60 fps as `premium` for a later paid tier, and nothing reads that mark yet.
+- 4K files are large. A 53 second 4K clip came out at 245 MB and is held in memory until downloaded.
 - No sound. The whooshes are visual only (a field of view kick and speed streaks).
 - Ground legs follow a great circle, not real roads or rails.
 - Towns under 15,000 people are not in the search.

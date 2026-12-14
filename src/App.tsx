@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer, useState } from 'react'
 import { Download } from 'lucide-react'
+import { loadExportSettings, saveExportSettings } from './export/settings'
 import { type Film, buildFilm } from './scene/film'
 import { PALETTES } from './scene/palette'
 import { DEFAULT_TUNING, type Tuning } from './scene/timeline'
@@ -18,9 +19,11 @@ export function App() {
   const [film, setFilm] = useState<Film | null>(null)
   const [filmError, setFilmError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [exportSettings, setExportSettings] = useState(loadExportSettings)
   const palette = PALETTES[paletteId]
 
   useEffect(() => saveTrip(trip), [trip])
+  useEffect(() => saveExportSettings(exportSettings), [exportSettings])
 
   useEffect(() => {
     let stale = false
@@ -67,7 +70,7 @@ export function App() {
               The preview could not be built. {filmError}
             </p>
           ) : (
-            <Preview film={film} palette={palette} streakStrength={tuning.streaks} stopCount={trip.stops.length} />
+            <Preview film={film} palette={palette} streakStrength={tuning.streaks} stopCount={trip.stops.length} pace={exportSettings.pace} />
           )}
         </section>
         {showTune && (
@@ -76,7 +79,10 @@ export function App() {
       </main>
 
       {exporting && film && (
-        <ExportDialog film={film} palette={palette} streakStrength={tuning.streaks} title={trip.title} onClose={() => setExporting(false)} />
+        <ExportDialog film={film} palette={palette} streakStrength={tuning.streaks} title={trip.title}
+          settings={exportSettings}
+          onSettings={setExportSettings}
+          onClose={() => setExporting(false)} />
       )}
     </div>
   )

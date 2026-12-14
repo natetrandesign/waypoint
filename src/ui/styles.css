@@ -257,3 +257,23 @@ input::placeholder { color: var(--ink-faint); }
 .span-note { font-size: 13px; color: var(--ink-muted); padding: 0 4px; margin: 0; }
 .stop-item.is-outside .stop { opacity: 0.5; }
 .stop-item.is-outside .leg { opacity: 0.5; }
+
+/* Export settings */
+.settings { display: flex; flex-direction: column; gap: 16px; padding: 16px 14px 14px; border-radius: var(--r-inner); background: var(--tint); }
+.setting { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.setting-label { font-size: 13px; font-weight: 600; color: var(--ink-muted); padding: 0 4px; }
+fieldset.setting > .setting-label { margin-bottom: 8px; }
+.setting-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.setting-value { display: inline-flex; align-items: baseline; gap: 8px; padding: 0 4px; font-family: var(--serif); font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+.setting-aside { font-family: var(--sans); font-size: 13px; color: var(--ink-muted); }
+.setting-ends { display: flex; justify-content: space-between; padding: 0 4px; font-size: 12px; color: var(--ink-faint); }
+.setting .scrubber { width: 100%; }
+.segmented-wide { display: flex; background: var(--surface); }
+.segmented-wide .segment { flex: 1; }
+.segmented-wide .segment span { justify-content: center; width: 100%; }
+.segment.is-disabled { cursor: not-allowed; }
+.segment.is-disabled span { opacity: 0.4; }
+.segment.is-disabled:hover span { color: var(--ink-muted); }
+.segment.is-disabled input { cursor: not-allowed; }
+.settings .dialog-note { padding: 0 4px; margin: -6px 0 0; }
+.dialog-summary { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; margin: 0; }
