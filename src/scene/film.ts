@@ -1,7 +1,7 @@
 // Everything a frame needs besides the time: the timeline plus the words that go on screen.
 import { type Vec3, toUnit } from '../geo/math'
 import { type LocationSample, countryName, loadCities, sampleLocations } from '../geo/places'
-import { MODES, type Mode, type Trip, formatDate, formatDateRange, autoTitle, formatMiles, kmToMiles, legDistanceKm, mergeRepeats, placeCount, stopsInSpan, tripDays } from '../state/trip'
+import { MODES, type Mode, type Trip, formatDate, formatDateRange, autoTitle, formatMiles, kmToMiles, legDistanceKm, mergeRepeats, placeCount, tripDays } from '../state/trip'
 import { type Timeline, type Tuning, buildTimeline } from './timeline'
 
 export interface FilmStop {
@@ -30,8 +30,6 @@ export interface Film {
   /** Running total for the odometer and the closing card. */
   totalMiles: number
   milesByMode: { mode: Mode; miles: number }[]
-  /** "12 month span" style caption for the closing total. Null when no stop has a date, so no span is known. */
-  spanLabel: string | null
   stats: { value: string; label: string }[]
   /** Large cities, drawn as small dots so the land has landmarks to fly past. */
   cityDots: Vec3[]
@@ -44,10 +42,8 @@ function bigCities(cities: readonly { population: number; unit: Vec3 }[]): Vec3[
 }
 
 export async function buildFilm(full: Trip, tuning: Tuning): Promise<Film | null> {
-  // Only the stops inside the chosen span make it into the film and the mileage.
-  const span = stopsInSpan(full)
   // The same place twice in a row is one stop on film: there is no journey between them.
-  const trip: Trip = { ...full, stops: mergeRepeats(span.stops) }
+  const trip: Trip = { ...full, stops: mergeRepeats(full.stops) }
   const timeline = buildTimeline(trip, tuning)
   if (!timeline) return null
   const cities = await loadCities()
@@ -82,7 +78,6 @@ export async function buildFilm(full: Trip, tuning: Tuning): Promise<Film | null
     legs,
     totalMiles,
     milesByMode,
-    spanLabel: span.from ? `${full.spanMonths} month span` : null,
     stats,
     cityDots: bigCities(cities),
   }

@@ -52,7 +52,7 @@ export function App() {
     }
   }, [trip, tuning])
 
-  // The film can hold fewer stops than the trip: a span leaves some out, and repeats are joined.
+  // The film can hold fewer stops than the trip: repeats are joined.
   const canExport = useMemo(() => !!film && film.stops.length >= 2, [film])
 
   return (

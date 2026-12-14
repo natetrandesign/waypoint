@@ -25,12 +25,8 @@ import {
   type Trip,
   type TripAction,
   firstDateConflict,
-  formatDate,
   formatMiles,
-  SPANS,
   autoTitle,
-  stopsInSpan,
-  totalKm,
   legDistanceKm,
   samePlace,
   WATER_CROSSING,
@@ -92,11 +88,11 @@ function ModePicker({ stop, next, dispatch }: { stop: Stop; next: Stop; dispatch
   )
 }
 
-function StopItem({ stop, index, next, outside, dispatch }: { stop: Stop; index: number; next: Stop | null; outside: boolean; dispatch: Dispatch<TripAction> }) {
+function StopItem({ stop, index, next, dispatch }: { stop: Stop; index: number; next: Stop | null; dispatch: Dispatch<TripAction> }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: stop.id })
   const dateId = useId()
   return (
-    <li ref={setNodeRef} className={`stop-item${isDragging ? ' is-dragging' : ''}${outside ? ' is-outside' : ''}`} style={{ transform: CSS.Translate.toString(transform), transition }}>
+    <li ref={setNodeRef} className={`stop-item${isDragging ? ' is-dragging' : ''}`} style={{ transform: CSS.Translate.toString(transform), transition }}>
       <div className="stop">
         <button className="grip" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Reorder ${stop.name}, stop ${index + 1}`}>
           <GripVertical size={18} strokeWidth={2} aria-hidden />
@@ -106,7 +102,7 @@ function StopItem({ stop, index, next, outside, dispatch }: { stop: Stop; index:
         </span>
         <div className="stop-place">
           <span className="stop-name">{stop.name}</span>
-          <span className="stop-country">{outside ? 'Outside the span' : placeLine(stop.country, stop.region)}</span>
+          <span className="stop-country">{placeLine(stop.country, stop.region)}</span>
         </div>
         <div className="stop-date">
           <label htmlFor={dateId}>Arrived</label>
@@ -123,46 +119,6 @@ function StopItem({ stop, index, next, outside, dispatch }: { stop: Stop; index:
       </div>
       {next && <ModePicker stop={stop} next={next} dispatch={dispatch} />}
     </li>
-  )
-}
-
-function SpanPicker({ trip, dispatch }: { trip: Trip; dispatch: Dispatch<TripAction> }) {
-  const span = useMemo(() => stopsInSpan(trip), [trip])
-  const name = useId()
-  const left = span.outside.size
-  const dated = span.from !== null && span.to !== null
-  return (
-    <div className="span">
-      <div className="span-head">
-        <span className="span-label">Miles travelled</span>
-        <span className="span-total">{formatMiles(totalKm(span.stops))}</span>
-      </div>
-      {/* The span only means something once a stop has a date, so the choice stays hidden until then. */}
-      {dated && (
-        <fieldset className="segmented segmented-fill">
-          <legend className="visually-hidden">Count miles over the last</legend>
-          {SPANS.map((months) => (
-            <label key={months} className="segment">
-              <input type="radio" name={name} value={months} checked={trip.spanMonths === months} onChange={() => dispatch({ type: 'setSpan', months })} />
-              <span>
-                {months} mo<span className="visually-hidden">nths</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      <p className="span-note">
-        {span.from && span.to
-          ? `Counting ${formatDate(span.from)} to ${formatDate(span.to)}.`
-          : 'Add dates to your stops to count miles over the last 3, 6, 9 or 12 months.'}
-        {left > 0 && ` ${left} earlier ${left === 1 ? 'stop is' : 'stops are'} left out of the video.`}
-      </p>
-      {left > 0 && span.stops.length < 2 && (
-        <p className="span-note span-alert" role="status">
-          Only one stop is inside this span, so there is no journey to show. Pick a longer span.
-        </p>
-      )}
-    </div>
   )
 }
 
@@ -270,7 +226,6 @@ export function Editor({ trip, dispatch }: Props) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
   const conflict = firstDateConflict(trip.stops)
-  const outside = useMemo(() => stopsInSpan(trip).outside, [trip])
 
   const stopLabel = (id: string | number) => {
     const index = trip.stops.findIndex((s) => s.id === id)
@@ -317,7 +272,6 @@ export function Editor({ trip, dispatch }: Props) {
               onChange={(e) => dispatch({ type: 'setTitle', title: e.target.value })}
             />
           </div>
-          <SpanPicker trip={trip} dispatch={dispatch} />
           {conflict >= 0 && (
             <div className="notice notice-warn" role="status">
               <p>
@@ -337,7 +291,7 @@ export function Editor({ trip, dispatch }: Props) {
             <SortableContext items={trip.stops.map((s) => s.id)} strategy={verticalListSortingStrategy}>
               <ol className="stops">
                 {trip.stops.map((stop, i) => (
-                  <StopItem key={stop.id} stop={stop} index={i} next={trip.stops[i + 1] ?? null} outside={outside.has(stop.id)} dispatch={dispatch} />
+                  <StopItem key={stop.id} stop={stop} index={i} next={trip.stops[i + 1] ?? null} dispatch={dispatch} />
                 ))}
               </ol>
             </SortableContext>

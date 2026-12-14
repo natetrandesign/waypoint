@@ -12,7 +12,7 @@ Live: https://waypoint-topaz-iota.vercel.app
 - **Look.** Printed-map feel: warm paper, a navy close to black as the primary, one pale yellow accent, small corners, rules instead of shadows, no gradients.
 - **Stops and dates.** Search 24,000 cities, add them in order, give each an arrival date. Drag to reorder, or sort by date in one click. Search forgives one or two slips in spelling and knows common short names (NYC, München). Same-named US cities show their state.
 - **Mode per leg.** Plane, car, train or boat between each pair of stops. The first guess flies long hops and sea crossings, and keeps a road or rail trip on the ground for legs up to 1,600 km. A boat leg over land or a car leg over water gets a plain warning and still renders.
-- **Miles over a span.** Pick 3, 6, 9 or 12 months. The window ends at your latest dated stop. Stops before it are left out, and the film counts the miles up leg by leg, then closes on the total with a split by mode.
+- **Miles in the video.** The film counts the miles up leg by leg, then closes on the total with a split by mode. The editor only shows the distance of each leg.
 - **Terrain.** Shaded relief, contour lines, forest, dry land and snow painted over the country colours, plus lakes, rivers, main roads and state lines that fade in as the camera comes down.
 - **Chase camera.** The film opens on the whole globe, dives to the first stop, then follows each vehicle from behind and to one side. The side alternates per leg.
 - **Where am I.** A ticker shows the country or sea under the vehicle and the nearest city, updated along the leg.

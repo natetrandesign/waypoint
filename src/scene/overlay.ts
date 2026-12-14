@@ -283,7 +283,7 @@ export function drawOverlay(
     if (film.totalMiles > 0) {
     ctx.fillStyle = css(p.textMuted)
     ctx.font = `600 ${32 * k}px ${SANS}`
-    ctx.fillText(film.spanLabel ? `Miles travelled · ${film.spanLabel}` : 'Miles travelled', w / 2, 1262 * k)
+    ctx.fillText('Miles travelled', w / 2, 1262 * k)
     ctx.fillStyle = css(p.text)
     steadyNumber(ctx, formatCount(film.totalMiles * grow), w / 2, 1440 * k, 216 * k, 'center')
 
