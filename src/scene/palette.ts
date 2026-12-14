@@ -60,7 +60,8 @@ export interface Palette {
   pillText: Oklch
 }
 
-const INK: Oklch = [0.29, 0.045, 235]
+// The navy close to black that the interface uses as its primary. Matches --navy in src/ui/styles.css.
+const INK: Oklch = [0.21, 0.04, 255]
 
 export const PALETTES: Record<string, Palette> = {
   daylight: {
