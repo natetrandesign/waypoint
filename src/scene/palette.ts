@@ -38,6 +38,16 @@ export interface Palette {
   land: Oklch
   landSpread: readonly [number, number]
   border: Oklch
+  /** Ground cover painted over the country colour: forest, forest stipple, dry land, high ground, snow. */
+  forest: Oklch
+  forestDeep: Oklch
+  dry: Oklch
+  high: Oklch
+  snow: Oklch
+  /** Multiplied into slopes that face away from the sun. */
+  shade: Oklch
+  /** Main roads. Paler than the land, never the accent. */
+  road: Oklch
   haze: Oklch
   /** Route line, pins, streaks. The almost-white yellow. */
   accent: Oklch
@@ -62,6 +72,13 @@ export const PALETTES: Record<string, Palette> = {
     land: [0.875, 0.085, 152],
     landSpread: [0.03, 14],
     border: [0.985, 0.04, 100],
+    forest: [0.8, 0.1, 156],
+    forestDeep: [0.68, 0.11, 158],
+    dry: [0.91, 0.06, 92],
+    high: [0.925, 0.04, 84],
+    snow: [0.985, 0.008, 220],
+    shade: [0.8, 0.06, 190],
+    road: [0.99, 0.018, 95],
     haze: [0.975, 0.035, 98],
     accent: [0.975, 0.075, 100],
     ink: INK,
@@ -80,6 +97,13 @@ export const PALETTES: Record<string, Palette> = {
     land: [0.86, 0.09, 152],
     landSpread: [0.03, 14],
     border: [0.985, 0.04, 100],
+    forest: [0.8, 0.1, 156],
+    forestDeep: [0.68, 0.11, 158],
+    dry: [0.91, 0.06, 92],
+    high: [0.925, 0.04, 84],
+    snow: [0.985, 0.008, 220],
+    shade: [0.8, 0.06, 190],
+    road: [0.99, 0.018, 95],
     haze: [0.93, 0.06, 215],
     accent: [0.975, 0.085, 100],
     ink: INK,

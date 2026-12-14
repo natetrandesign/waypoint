@@ -45,7 +45,7 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <div className="wordmark">
-          <span className="wordmark-name">Slipstream</span>
+          <span className="wordmark-name">Waypoint</span>
           <span className="wordmark-note">Trip videos from a map</span>
         </div>
         <button

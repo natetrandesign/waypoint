@@ -6,6 +6,7 @@ import {
   BufferGeometry,
   CircleGeometry,
   DirectionalLight,
+  DoubleSide,
   DynamicDrawUsage,
   Group,
   IcosahedronGeometry,
@@ -16,6 +17,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
+  PlaneGeometry,
   Quaternion,
   Scene,
   ShaderMaterial,
@@ -26,10 +28,13 @@ import {
 import { Line2 } from 'three/examples/jsm/lines/Line2.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
 import { type Vec3, clamp, hash01, northTangent, rotateAround, slerp, toUnit } from '../geo/math'
 import type { Mode } from '../state/trip'
+import { type MapDetail, loadMapDetail } from './detail'
 import type { Film } from './film'
 import { buildGlobeGeometry, colorizeLand } from './globe'
+import { LandMaterial } from './landMaterial'
 import { type ScreenPoint, drawOverlay, drawSky } from './overlay'
 import { type Palette, toColor } from './palette'
 import { type FrameState, planeAlt } from './timeline'
@@ -74,6 +79,36 @@ const GLOW_FRAGMENT = /* glsl */ `
   }
 `
 
+const TRAIL_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`
+// A streak that is solid at the vehicle and thins out to nothing behind it, soft at both edges.
+const TRAIL_FRAGMENT = /* glsl */ `
+  uniform vec3 color;
+  uniform float strength;
+  varying vec2 vUv;
+  void main() {
+    float along = pow(vUv.x, 1.6);
+    float across = 1.0 - smoothstep(0.35, 1.0, abs(vUv.y * 2.0 - 1.0));
+    gl_FragColor = vec4(color, along * across * strength);
+    #include <colorspace_fragment>
+  }
+`
+
+/** One strip behind the vehicle in its own space: nose is +X, so the strip runs toward -X. */
+function trailStrip(length: number, width: number, x: number, y: number, z: number, splay: number): PlaneGeometry {
+  const g = new PlaneGeometry(length, width)
+  g.rotateX(-Math.PI / 2)
+  g.translate(-length / 2, 0, 0)
+  g.rotateY(splay)
+  g.translate(x, y, z)
+  return g
+}
+
 interface RouteLine {
   line: Line2
   casing: Line2
@@ -91,6 +126,27 @@ export class Stage {
   private readonly camera = new PerspectiveCamera(40, 9 / 16, 0.01, 10)
   private readonly ocean: Mesh<SphereGeometry, MeshBasicMaterial>
   private readonly land: Mesh
+  private readonly landMaterial = new LandMaterial()
+  private readonly lakeMaterial = new MeshBasicMaterial()
+  private readonly shoreMaterial = new LineBasicMaterial({ transparent: true, opacity: 0.7 })
+  private readonly stateMaterial = new LineBasicMaterial({ transparent: true, opacity: 0 })
+  private readonly riverMaterial: LineMaterial
+  private readonly roadMaterial: LineMaterial
+  private readonly roadCasingMaterial: LineMaterial
+  private readonly detailGroup = new Group()
+  private readonly trailMaterial = new ShaderMaterial({
+    vertexShader: TRAIL_VERTEX,
+    fragmentShader: TRAIL_FRAGMENT,
+    uniforms: { color: { value: toColor([1, 0, 0]) }, strength: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  /** What each mode leaves behind it: twin contrails for the plane, a V shaped wake for the boat. */
+  private readonly trails: Partial<Record<Mode, Group>> = {}
+  private disposed = false
+  /** Resolves once terrain, lakes, rivers and roads are on the globe. The exporter waits for it. */
+  readonly ready: Promise<void>
   private readonly borders: LineSegments<never, LineBasicMaterial>
   private readonly coast: LineSegments<never, LineBasicMaterial>
   private readonly haze: Mesh<SphereGeometry, ShaderMaterial>
@@ -135,8 +191,8 @@ export class Stage {
 
     const geo = buildGlobeGeometry()
     this.ocean = new Mesh(new SphereGeometry(1, 256, 128), new MeshBasicMaterial())
-    this.land = new Mesh(geo.land, new MeshBasicMaterial({ vertexColors: true }))
-    this.borders = new LineSegments(geo.borders as never, new LineBasicMaterial({ transparent: true, opacity: 0.6 }))
+    this.land = new Mesh(geo.land, this.landMaterial)
+    this.borders = new LineSegments(geo.borders as never, new LineBasicMaterial({ transparent: true, opacity: 0.34 }))
     this.coast = new LineSegments(geo.coast as never, new LineBasicMaterial({ transparent: true, opacity: 0.95 }))
     this.haze = new Mesh(
       new SphereGeometry(1.004, 96, 48),
@@ -160,7 +216,13 @@ export class Stage {
       }),
     )
     this.graticule = this.buildGraticule()
-    this.scene.add(this.glow, this.ocean, this.graticule, this.land, this.borders, this.coast)
+    this.scene.add(this.glow, this.ocean, this.graticule, this.land, this.detailGroup, this.borders, this.coast)
+
+    const px = height / 1920
+    this.riverMaterial = new LineMaterial({ linewidth: 3.2 * px, transparent: true, opacity: 0 })
+    this.roadCasingMaterial = new LineMaterial({ linewidth: 5.5 * px, transparent: true, opacity: 0, depthWrite: false })
+    this.roadMaterial = new LineMaterial({ linewidth: 2.6 * px, transparent: true, opacity: 0 })
+    for (const m of [this.riverMaterial, this.roadCasingMaterial, this.roadMaterial]) m.resolution.set(width, height)
 
     this.clouds = this.buildClouds()
     this.scene.add(this.clouds)
@@ -180,12 +242,39 @@ export class Stage {
       g.visible = false
       this.vehicleRoot.add(g)
     }
+    const trail = (mode: Mode, strips: PlaneGeometry[]) => {
+      const group = new Group()
+      for (const g of strips) group.add(new Mesh(g, this.trailMaterial))
+      group.visible = false
+      this.trails[mode] = group
+      this.vehicleRoot.add(group)
+    }
+    trail('plane', [trailStrip(2.6, 0.075, -0.05, -0.05, 0.2, 0), trailStrip(2.6, 0.075, -0.05, -0.05, -0.2, 0)])
+    trail('boat', [trailStrip(2.1, 0.16, -0.25, 0.012, 0.06, 0.27), trailStrip(2.1, 0.16, -0.25, 0.012, -0.06, -0.27)])
     this.vehicleRoot.matrixAutoUpdate = false
     this.scene.add(this.vehicleRoot)
     this.scene.add(new AmbientLight(0xffffff, 1.9), this.sun, this.sun.target)
     this.scene.add(this.haze)
 
     this.setPalette(palette)
+    this.ready = loadMapDetail().then((detail) => this.attachDetail(detail))
+  }
+
+  private attachDetail(detail: MapDetail): void {
+    if (this.disposed) return
+    this.landMaterial.setTextures(detail.elevation, detail.landcover)
+    const lakes = new Mesh(detail.lakes, this.lakeMaterial)
+    const shores = new LineSegments(detail.lakeShores, this.shoreMaterial)
+    const states = new LineSegments(detail.states, this.stateMaterial)
+    const rivers = new LineSegments2(detail.rivers, this.riverMaterial)
+    const roadCasing = new LineSegments2(detail.roads, this.roadCasingMaterial)
+    const roads = new LineSegments2(detail.roads, this.roadMaterial)
+    // Drawn in this order so roads cross rivers and state lines, never the other way round.
+    ;[lakes, shores, states, rivers, roadCasing, roads].forEach((o, i) => {
+      o.renderOrder = i * 0.1
+      o.frustumCulled = false
+      this.detailGroup.add(o)
+    })
   }
 
   /** Faint lines every 15 degrees. They sit under the land, so they only show on water and give the sea a sense of speed. */
@@ -253,7 +342,14 @@ export class Stage {
     this.palette = p
     this.ocean.material.color.copy(toColor(p.ocean))
     colorizeLand(this.land.geometry, p)
-    this.borders.material.color.copy(toColor(p.border))
+    this.borders.material.color.copy(toColor(p.ink))
+    this.landMaterial.setPalette(p)
+    this.lakeMaterial.color.copy(toColor(p.ocean))
+    this.riverMaterial.color.copy(toColor(p.ocean))
+    this.shoreMaterial.color.copy(toColor(p.border))
+    this.stateMaterial.color.copy(toColor(p.ink))
+    this.roadMaterial.color.copy(toColor(p.road))
+    this.roadCasingMaterial.color.copy(toColor(p.ink))
     this.graticule.material.color.copy(toColor(p.border))
     this.cityDotMaterial.color.copy(toColor(p.border))
     this.coast.material.color.copy(toColor(p.border))
@@ -264,6 +360,7 @@ export class Stage {
     this.pinRing.color.copy(toColor(p.ink))
     this.pinDot.color.copy(toColor(p.accent))
     this.shadow.material.color.copy(toColor(p.ink))
+    this.trailMaterial.uniforms.color.value = toColor(p.snow)
     this.vehicles.setPalette(p)
   }
 
@@ -364,6 +461,19 @@ export class Stage {
     this.sun.target.position.copy(anchor)
     this.sun.position.copy(anchor).addScaledVector(up, 1).addScaledVector(right, 0.7).addScaledVector(heading, -0.5)
 
+    // Small detail fades in as the camera comes down, so the whole-globe shots stay clean.
+    const closeness = clamp((Math.log(1.5) - Math.log(dist)) / (Math.log(1.5) - Math.log(0.22)), 0, 1)
+    const sunDir = this.sun.position.clone().sub(anchor).normalize()
+    this.landMaterial.uniforms.sunDir.value.copy(sunDir)
+    this.landMaterial.uniforms.closeness.value = closeness
+    this.stateMaterial.opacity = 0.2 * closeness
+    this.riverMaterial.opacity = 0.95 * closeness
+    this.roadMaterial.opacity = 0.9 * closeness
+    this.roadCasingMaterial.opacity = 0.16 * closeness
+    this.detailGroup.children.forEach((o, i) => {
+      if (i > 1) o.visible = closeness > 0.01
+    })
+
     this.routes.forEach((r, i) => {
       const count = Math.round((state.legProgress[i] ?? 0) * (ROUTE_POINTS - 1))
       r.line.geometry.instanceCount = count
@@ -377,6 +487,7 @@ export class Stage {
     })
 
     for (const g of Object.values(this.vehicles.groups)) g.visible = false
+    for (const g of Object.values(this.trails)) g.visible = false
     this.shadow.visible = false
     if (state.vehicle && state.vehicle.scale > 0.001) this.placeVehicle(state, dist)
 
@@ -428,6 +539,12 @@ export class Stage {
     this.vehicleRoot.matrix.copy(basis)
     this.vehicleRoot.matrixWorldNeedsUpdate = true
     this.vehicles.groups[mode].visible = true
+    const trail = this.trails[mode]
+    if (trail) {
+      trail.visible = true
+      // The trail only shows while the vehicle is moving, and grows with its speed.
+      this.trailMaterial.uniforms.strength.value = (mode === 'plane' ? 0.85 : 0.7) * clamp(state.speed * 1.6, 0, 1) * v.scale
+    }
 
     this.shadow.visible = true
     this.shadow.position.copy(up).multiplyScalar(1.0007)
@@ -438,7 +555,17 @@ export class Stage {
   }
 
   dispose(): void {
+    this.disposed = true
     this.setFilm(null)
+    this.landMaterial.dispose()
+    this.trailMaterial.dispose()
+    for (const g of Object.values(this.trails)) for (const m of g.children) (m as Mesh).geometry.dispose()
+    this.lakeMaterial.dispose()
+    this.shoreMaterial.dispose()
+    this.stateMaterial.dispose()
+    this.riverMaterial.dispose()
+    this.roadMaterial.dispose()
+    this.roadCasingMaterial.dispose()
     this.vehicles.dispose()
     this.ocean.geometry.dispose()
     this.haze.geometry.dispose()

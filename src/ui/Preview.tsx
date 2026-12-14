@@ -52,6 +52,12 @@ export function Preview({ film, palette, streakStrength, stopCount }: Props) {
       stage.canvas.className = 'preview-canvas'
       frameRef.current?.appendChild(stage.canvas)
       setReady(true)
+      stage.ready.then(
+        () => {
+          dirtyRef.current = true
+        },
+        (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+      )
 
       const tick = (now: number) => {
         frame = requestAnimationFrame(tick)

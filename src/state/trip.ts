@@ -17,9 +17,15 @@ export interface Stop {
   modeToNext: Mode
 }
 
+/** How far back the mileage count looks, in months, from the latest dated stop. */
+export const SPANS = [3, 6, 9, 12] as const
+export type SpanMonths = (typeof SPANS)[number]
+export const DEFAULT_SPAN: SpanMonths = 12
+
 export interface Trip {
   title: string
   stops: Stop[]
+  spanMonths: SpanMonths
 }
 
 export interface PlaceInput {
@@ -36,14 +42,16 @@ export type TripAction =
   | { type: 'setDate'; id: string; date: string | null }
   | { type: 'setMode'; id: string; mode: Mode }
   | { type: 'setTitle'; title: string }
+  | { type: 'setSpan'; months: SpanMonths }
   | { type: 'sortByDate' }
   | { type: 'replace'; trip: Trip }
 
-export const EMPTY_TRIP: Trip = { title: '', stops: [] }
+export const EMPTY_TRIP: Trip = { title: '', stops: [], spanMonths: DEFAULT_SPAN }
 
 /** An illustrative trip. Dates and transport modes are made up for the demo. */
 export const SAMPLE_TRIP: Trip = {
   title: 'Iberia, May 2026',
+  spanMonths: DEFAULT_SPAN,
   stops: [
     { id: 's-lisbon', name: 'Lisbon', country: 'PT', lat: 38.717, lon: -9.133, date: '2026-05-03', modeToNext: 'train' },
     { id: 's-porto', name: 'Porto', country: 'PT', lat: 41.15, lon: -8.61, date: '2026-05-06', modeToNext: 'plane' },
@@ -85,6 +93,8 @@ export function tripReducer(trip: Trip, action: TripAction): Trip {
       return { ...trip, stops: trip.stops.map((s) => (s.id === action.id ? { ...s, modeToNext: action.mode } : s)) }
     case 'setTitle':
       return { ...trip, title: action.title }
+    case 'setSpan':
+      return { ...trip, spanMonths: action.months }
     case 'sortByDate': {
       // Stable sort. Stops without a date keep their place relative to their neighbours.
       const dated = trip.stops.filter((s) => s.date).sort((a, b) => a.date!.localeCompare(b.date!))
@@ -144,18 +154,74 @@ export function formatDateRange(stops: readonly Stop[]): string | null {
   return `${formatDate(a)} to ${formatDate(b)}`
 }
 
-export const formatKm = (km: number) => `${Math.round(km).toLocaleString('en-US')} km`
+export const KM_PER_MILE = 1.609344
+export const kmToMiles = (km: number) => km / KM_PER_MILE
+export const formatCount = (n: number) => Math.round(n).toLocaleString('en-US')
+export const formatMiles = (km: number) => `${formatCount(kmToMiles(km))} mi`
 
-const STORAGE_KEY = 'slipstream.trip.v1'
+/** The same calendar day a number of months earlier, clamped to the end of shorter months. */
+export function monthsBefore(iso: string, months: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  if (!m) throw new Error(`Not a YYYY-MM-DD date: ${iso}`)
+  const total = Number(m[1]) * 12 + (Number(m[2]) - 1) - months
+  const year = Math.floor(total / 12)
+  const month = total - year * 12
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  const day = Math.min(Number(m[3]), lastDay)
+  return `${String(year).padStart(4, '0')}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+export interface SpanWindow {
+  /** First and last day counted, or null when no stop has a date. */
+  from: string | null
+  to: string | null
+  /** Stops inside the window, in trip order. */
+  stops: Stop[]
+  /** Ids of stops that fall before the window and are left out. */
+  outside: Set<string>
+}
+
+/**
+ * The stops that count toward the mileage for the chosen span. The window ends at the latest dated
+ * stop and reaches back spanMonths from there. A stop without a date goes with the dated stop before
+ * it, or the one after it when it comes first.
+ */
+export function stopsInSpan(trip: Trip): SpanWindow {
+  const dates = trip.stops.map((s) => s.date).filter((d): d is string => !!d)
+  if (dates.length === 0) return { from: null, to: null, stops: trip.stops, outside: new Set() }
+  const to = dates.reduce((a, b) => (a > b ? a : b))
+  const from = monthsBefore(to, trip.spanMonths)
+  const outside = new Set<string>()
+  let carried: string | null = null
+  const effective = trip.stops.map((s) => {
+    if (s.date) carried = s.date
+    return carried
+  })
+  let next: string | null = null
+  for (let i = trip.stops.length - 1; i >= 0; i--) {
+    if (trip.stops[i].date) next = trip.stops[i].date
+    const date = effective[i] ?? next
+    if (date === null) throw new Error('A dated trip produced a stop with no effective date')
+    if (date < from) outside.add(trip.stops[i].id)
+  }
+  return { from, to, stops: trip.stops.filter((s) => !outside.has(s.id)), outside }
+}
+
+const STORAGE_KEY = 'waypoint.trip.v1'
 
 export function loadTrip(): Trip {
   const raw = localStorage.getItem(STORAGE_KEY)
   if (!raw) return EMPTY_TRIP
-  const parsed = JSON.parse(raw) as Trip
+  const parsed = JSON.parse(raw) as Omit<Trip, 'spanMonths'> & { spanMonths?: unknown }
   if (typeof parsed.title !== 'string' || !Array.isArray(parsed.stops)) {
     throw new Error('Saved trip in localStorage has an unexpected shape')
   }
-  return parsed
+  // Trips saved before the span setting existed have no value for it.
+  if (parsed.spanMonths === undefined) return { ...parsed, spanMonths: DEFAULT_SPAN }
+  if (!SPANS.includes(parsed.spanMonths as SpanMonths)) {
+    throw new Error(`Saved trip has an unknown span: ${String(parsed.spanMonths)}`)
+  }
+  return parsed as Trip
 }
 
 export function saveTrip(trip: Trip): void {

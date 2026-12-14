@@ -43,7 +43,7 @@ function subdivide(a: P2, b: P2, c: P2, out: number[]): void {
   }
 }
 
-function triangulatePolygon(rings: number[][][], out: number[]): void {
+export function triangulatePolygon(rings: number[][][], out: number[]): void {
   const flat: number[] = []
   const holes: number[] = []
   rings.forEach((ring, i) => {

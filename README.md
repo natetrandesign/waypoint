@@ -1,17 +1,19 @@
-# Slipstream
+# Waypoint
 
 Turn a trip into a short animated map video. Add your stops, set the dates, pick how you travelled between them, and export a vertical 1080 by 1920 MP4 for Reels or Stories.
 
-Slipstream is a working name. The project started as a study of [mult.dev](https://mult.dev/) and keeps five ideas from it: a transport mode per leg, an animated route between stops, a camera that follows the vehicle, place names on screen, and a video you can share. The look, the code and the globe are original.
+The project started as a study of [mult.dev](https://mult.dev/) and keeps five ideas from it: a transport mode per leg, an animated route between stops, a camera that follows the vehicle, place names on screen, and a video you can share. The look, the code and the globe are original.
 
 ## What it does
 
 - **Stops and dates.** Search 24,000 cities, add them in order, give each an arrival date. Drag to reorder, or sort by date in one click.
 - **Mode per leg.** Plane, car, train or boat between each pair of stops. A long leg defaults to plane. A boat leg over land or a car leg over water gets a plain warning and still renders.
+- **Miles over a span.** Pick 3, 6, 9 or 12 months. The window ends at your latest dated stop. Stops before it are left out, and the film counts the miles up leg by leg, then closes on the total with a split by mode.
+- **Terrain.** Shaded relief, contour lines, forest, dry land and snow painted over the country colours, plus lakes, rivers, main roads and state lines that fade in as the camera comes down.
 - **Chase camera.** The film opens on the whole globe, dives to the first stop, then follows each vehicle from behind and to one side. The side alternates per leg.
 - **Where am I.** A ticker shows the country or sea under the vehicle and the nearest city, updated along the leg.
-- **Dates in the film.** Each arrival shows the stop number, the city, the date and the country. The closing card shows the route, total distance and days.
-- **Export.** Frame by frame in the browser, 30 fps, H.264, no upload. A 34 second film took under 10 seconds in Chrome on a recent Mac.
+- **Dates in the film.** Each arrival shows the stop number, the city, the date and the country. The closing card shows the route, total miles and days.
+- **Export.** Frame by frame in the browser, 30 fps, H.264, no upload. A 35 second film took about 7 seconds in Chrome on a recent Mac.
 
 ## Run it
 
@@ -38,6 +40,7 @@ The whole film is a pure function of time. `buildTimeline(trip)` lays out the se
 | Trip state, sample trip, formatting | `src/state/trip.ts` |
 | Timeline and camera | `src/scene/timeline.ts` |
 | Globe geometry, palette, vehicles | `src/scene/globe.ts`, `palette.ts`, `vehicles.ts` |
+| Terrain shader and map detail loader | `src/scene/landMaterial.ts`, `detail.ts` |
 | Renderer and on-screen text | `src/scene/stage.ts`, `overlay.ts` |
 | MP4 export | `src/export/exportVideo.ts` |
 | Editor, preview, export dialog | `src/ui/` |
@@ -47,15 +50,35 @@ No backend, no account, no API key. The trip is saved in the browser's local sto
 ## Known limits
 
 - Export needs WebCodecs H.264 encoding. Chrome and Edge have it. Safari and Firefox are untested, and the export dialog says so when the encoder is missing.
+- Terrain is shaded relief on a smooth globe, not raised 3D mountains. The height data is about 10 km per pixel, so close shots are soft.
+- Forest, dry land and snow are estimated from the colours of a satellite image. They are a sketch, not a land cover survey.
+- Roads are main highways only, and coverage is thin in Africa and South America in the source data.
+- Distances are in miles only.
 - No sound. The whooshes are visual only (a field of view kick and speed streaks).
 - Ground legs follow a great circle, not real roads or rails.
 - Towns under 15,000 people are not in the search.
 - The main bundle is about 2 MB before gzip. The exporter is not lazy loaded yet.
 - Not yet tested with real users. See `PROJECT-BRIEF.md` for what is verified and what is not.
 
+## Map data
+
+The files in `public/detail/` are built by a script from open data. The raw files are not in the repo. To rebuild, put these in `data-src/` and run the script.
+
+| File | Source |
+| --- | --- |
+| `ne_10m_roads.geojson`, `ne_50m_lakes.geojson`, `ne_50m_rivers_lake_centerlines.geojson`, `ne_50m_admin_1_states_provinces_lines.geojson` | [nvkelso/natural-earth-vector](https://github.com/nvkelso/natural-earth-vector), `geojson/` folder |
+| `elev_bump_4k.jpg` | [turban/webgl-earth](https://github.com/turban/webgl-earth), `images/` folder |
+| `earth-blue-marble.jpg` | [vasturiano/three-globe](https://github.com/vasturiano/three-globe), `example/img/` folder (NASA Blue Marble) |
+
+```bash
+python3 -I scripts/build_map_detail.py
+```
+
 ## Data and credits
 
 - Country shapes: [Natural Earth](https://www.naturalearthdata.com/) (public domain) through [world-atlas](https://github.com/topojson/world-atlas).
+- Roads, lakes, rivers and state lines: Natural Earth (public domain).
+- Elevation and land cover: derived from NASA imagery. Check the licence notes in the two repos above before commercial use.
 - Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0) through [all-the-cities](https://github.com/zeke/all-the-cities).
 - Fonts: Instrument Serif and Hanken Grotesk (SIL Open Font License), self hosted through Fontsource.
 - Video muxing: [Mediabunny](https://mediabunny.dev/).

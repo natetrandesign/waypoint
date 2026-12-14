@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_TRIP, SAMPLE_TRIP, firstDateConflict, formatDate, formatDateRange, tripDays, tripReducer } from './trip'
+import { EMPTY_TRIP, SAMPLE_TRIP, type Stop, type Trip, firstDateConflict, formatDate, formatDateRange, formatMiles, monthsBefore, stopsInSpan, tripDays, tripReducer } from './trip'
 
 const place = (name: string, lat: number, lon: number) => ({ name, country: 'XX', lat, lon })
 
@@ -47,5 +47,44 @@ describe('dates', () => {
   it('formats ranges', () => {
     expect(formatDateRange(SAMPLE_TRIP.stops)).toBe('May 3 to 18, 2026')
     expect(tripDays(SAMPLE_TRIP.stops)).toBe(16)
+  })
+})
+
+describe('mileage span', () => {
+  const stop = (id: string, date: string | null): Stop => ({ id, name: id, country: 'XX', lat: 0, lon: 0, date, modeToNext: 'plane' })
+  const trip = (spanMonths: Trip['spanMonths'], stops: Stop[]): Trip => ({ title: '', stops, spanMonths })
+
+  it('formats kilometres as whole miles', () => {
+    expect(formatMiles(1609.344)).toBe('1,000 mi')
+  })
+  it('steps back whole months and clamps to shorter months', () => {
+    expect(monthsBefore('2026-05-18', 3)).toBe('2026-02-18')
+    expect(monthsBefore('2026-05-31', 3)).toBe('2026-02-28')
+    expect(monthsBefore('2026-02-10', 6)).toBe('2025-08-10')
+    expect(monthsBefore('2026-05-18', 12)).toBe('2025-05-18')
+  })
+  it('keeps only the stops inside the window that ends at the latest date', () => {
+    const stops = [stop('a', '2025-06-01'), stop('b', '2025-12-20'), stop('c', '2026-03-01'), stop('d', '2026-05-18')]
+    expect(stopsInSpan(trip(3, stops)).stops.map((s) => s.id)).toEqual(['c', 'd'])
+    expect(stopsInSpan(trip(6, stops)).stops.map((s) => s.id)).toEqual(['b', 'c', 'd'])
+    expect(stopsInSpan(trip(9, stops)).stops.map((s) => s.id)).toEqual(['b', 'c', 'd'])
+    const year = stopsInSpan(trip(12, stops))
+    expect(year.stops.map((s) => s.id)).toEqual(['a', 'b', 'c', 'd'])
+    expect(year.from).toBe('2025-05-18')
+    expect(year.to).toBe('2026-05-18')
+  })
+  it('lets a stop without a date follow the dated stop before it', () => {
+    const stops = [stop('lead', null), stop('a', '2025-06-01'), stop('mid', null), stop('d', '2026-05-18'), stop('tail', null)]
+    const span = stopsInSpan(trip(3, stops))
+    expect(span.stops.map((s) => s.id)).toEqual(['d', 'tail'])
+    expect([...span.outside].sort()).toEqual(['a', 'lead', 'mid'])
+  })
+  it('keeps every stop when nothing is dated', () => {
+    const span = stopsInSpan(trip(3, [stop('a', null), stop('b', null)]))
+    expect(span.stops).toHaveLength(2)
+    expect(span.from).toBeNull()
+  })
+  it('changes the span through the reducer', () => {
+    expect(tripReducer(SAMPLE_TRIP, { type: 'setSpan', months: 6 }).spanMonths).toBe(6)
   })
 })

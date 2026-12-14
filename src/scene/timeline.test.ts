@@ -6,7 +6,7 @@ import { buildTimeline, sampleTimeline } from './timeline'
 describe('timeline', () => {
   it('is null for an empty trip and works for a single stop', () => {
     expect(buildTimeline(EMPTY_TRIP)).toBeNull()
-    const one = buildTimeline({ title: 'One', stops: [SAMPLE_TRIP.stops[0]] })!
+    const one = buildTimeline({ ...SAMPLE_TRIP, title: 'One', stops: [SAMPLE_TRIP.stops[0]] })!
     expect(one.legs).toHaveLength(0)
     expect(sampleTimeline(one, one.duration / 2).vehicle).toBeNull()
   })

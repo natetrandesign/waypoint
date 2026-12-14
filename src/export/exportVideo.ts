@@ -45,6 +45,8 @@ export async function exportVideo(film: Film, palette: Palette, options: ExportO
   output.addVideoTrack(source, { frameRate: EXPORT_FPS })
 
   try {
+    // Terrain and roads load after the stage is built. Wait so the first frames are not bare.
+    await stage.ready
     await output.start()
     const duration = film.timeline.duration
     const frames = Math.ceil((duration + TAIL_SECONDS) * EXPORT_FPS)

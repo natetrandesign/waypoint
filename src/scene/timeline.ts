@@ -45,7 +45,7 @@ export interface Tuning {
 export const DEFAULT_TUNING: Tuning = {
   introSeconds: 3.2,
   holdSeconds: 1.9,
-  outroSeconds: 3.6,
+  outroSeconds: 4.6,
   legMinSeconds: 3.0,
   legMaxSeconds: 6.5,
   stopZoom: 1,

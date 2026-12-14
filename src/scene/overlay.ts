@@ -1,7 +1,7 @@
 // The words on top of the globe. Drawn on the same canvas that gets exported, so the video carries them.
 // All sizes are in 1080 x 1920 units and scaled by k, which keeps the preview and the export identical.
-import { hash01, smoothstep } from '../geo/math'
-import { MODE_LABEL } from '../state/trip'
+import { easeOutCubic, hash01, smoothstep } from '../geo/math'
+import { MODE_LABEL, formatCount } from '../state/trip'
 import type { Film } from './film'
 import { type Palette, css } from './palette'
 import type { FrameState } from './timeline'
@@ -65,6 +65,28 @@ function pill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   return width
 }
 
+/**
+ * Draws a number with every digit in a slot of the same width, so a counting figure does not shake
+ * from side to side as its digits change. Returns the width drawn.
+ */
+function steadyNumber(ctx: CanvasRenderingContext2D, text: string, x: number, baseline: number, size: number, align: 'left' | 'center'): number {
+  ctx.font = `400 ${size}px ${SERIF}`
+  const slot = ctx.measureText('0').width
+  const chars = [...text]
+  const widths = chars.map((c) => (c >= '0' && c <= '9' ? slot : ctx.measureText(c).width))
+  const total = widths.reduce((a, b) => a + b, 0)
+  let cx = align === 'center' ? x - total / 2 : x
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  chars.forEach((c, i) => {
+    ctx.fillText(c, cx + widths[i] / 2, baseline)
+    cx += widths[i]
+  })
+  return total
+}
+
+const MODE_SHADE = [1, 0.62, 0.4, 0.24]
+
 function scrims(ctx: CanvasRenderingContext2D, w: number, h: number, p: Palette, top: number, bottom: number): void {
   if (top > 0.01) {
     const g = ctx.createLinearGradient(0, 0, 0, h * 0.34)
@@ -124,7 +146,7 @@ export function drawOverlay(
 
   const cardAlpha = state.card ? state.card.alpha : 0
   const legAlpha = state.leg ? smoothstep(0.02, 0.1, state.leg.u) * (1 - smoothstep(0.9, 0.98, state.leg.u)) : 0
-  scrims(ctx, w, h, p, Math.max(state.titleAlpha, legAlpha, state.outroAlpha), Math.max(cardAlpha, state.outroAlpha))
+  scrims(ctx, w, h, p, Math.max(state.titleAlpha, legAlpha, state.outroAlpha), Math.max(cardAlpha, state.outroAlpha, legAlpha * 0.9))
 
   // Trip title while the camera dives in.
   if (state.titleAlpha > 0.01) {
@@ -157,7 +179,7 @@ export function drawOverlay(
     while (since > 0 && leg.track[since - 1].primary === sample.primary) since--
     const fresh = smoothstep(0, 1.2, state.leg.u * last - since + 0.5)
     ctx.globalAlpha = legAlpha
-    pill(ctx, `${MODE_LABEL[leg.mode]} to ${leg.toName} · ${leg.kmLabel}`, margin, 250 * k, k, p)
+    pill(ctx, `${MODE_LABEL[leg.mode]} to ${leg.toName} · ${leg.distanceLabel}`, margin, 250 * k, k, p)
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
     ctx.globalAlpha = legAlpha * (0.25 + 0.75 * fresh)
@@ -169,6 +191,19 @@ export function drawOverlay(
       ctx.fillStyle = css(p.textMuted)
       ctx.fillText(`near ${sample.near}`, margin + 4 * k, 344 * k + size + 60 * k)
     }
+
+    // Odometer: the running total, so every leg visibly adds to the miles.
+    ctx.globalAlpha = legAlpha
+    ctx.textAlign = 'left'
+    ctx.font = `600 ${32 * k}px ${SANS}`
+    ctx.fillStyle = css(p.textMuted)
+    ctx.fillText('Miles so far', margin + 4 * k, 1436 * k)
+    ctx.fillStyle = css(p.text)
+    const odoWidth = steadyNumber(ctx, formatCount(leg.milesBefore + leg.miles * state.leg.u), margin, 1570 * k, 150 * k, 'left')
+    ctx.textAlign = 'left'
+    ctx.font = `450 ${44 * k}px ${SANS}`
+    ctx.fillStyle = css(p.textMuted)
+    ctx.fillText('mi', margin + odoWidth + 16 * k, 1570 * k)
     ctx.globalAlpha = 1
   }
 
@@ -237,16 +272,59 @@ export function drawOverlay(
       ctx.fillText(film.dateRange, w / 2, y - 38 * k)
     }
 
-    const col = maxText / film.stats.length
-    film.stats.forEach((s, i) => {
-      const cx = margin + col * (i + 0.5)
-      ctx.fillStyle = css(p.text)
-      ctx.font = `400 ${118 * k}px ${SERIF}`
-      ctx.fillText(s.value, cx, 1510 * k)
-      ctx.fillStyle = css(p.textMuted)
-      ctx.font = `600 ${32 * k}px ${SANS}`
-      ctx.fillText(s.label, cx, 1562 * k)
-    })
+    // The total is the point of the closing card: it counts up, then the bar shows how it was travelled.
+    const grow = easeOutCubic(state.outroAlpha)
+    ctx.fillStyle = css(p.textMuted)
+    ctx.font = `600 ${32 * k}px ${SANS}`
+    ctx.fillText(`Miles travelled · ${film.spanLabel}`, w / 2, 1262 * k)
+    ctx.fillStyle = css(p.text)
+    steadyNumber(ctx, formatCount(film.totalMiles * grow), w / 2, 1440 * k, 216 * k, 'center')
+
+    if (film.totalMiles > 0) {
+      const barWidth = maxText - 96 * k
+      const barLeft = (w - barWidth) / 2
+      const barHeight = 18 * k
+      const gap = 6 * k
+      let x = barLeft
+      film.milesByMode.forEach((m, i) => {
+        const full = (m.miles / film.totalMiles) * (barWidth - gap * (film.milesByMode.length - 1))
+        const width = Math.max(barHeight, full) * grow
+        ctx.fillStyle = css(p.text, MODE_SHADE[i])
+        ctx.beginPath()
+        ctx.roundRect(x, 1486 * k, width, barHeight, barHeight / 2)
+        ctx.fill()
+        x += Math.max(barHeight, full) + gap
+      })
+
+      // Legend: one swatch and figure per mode, centred as a row.
+      // It arrives after the number has mostly counted up, so the eye reads total first, breakdown second.
+      const late = smoothstep(0.7, 1, state.outroAlpha)
+      ctx.globalAlpha = state.outroAlpha * late
+      ctx.font = `450 ${34 * k}px ${SANS}`
+      const dot = 20 * k
+      const items = film.milesByMode.map((m) => `${MODE_LABEL[m.mode]} ${formatCount(m.miles)}`)
+      const widths = items.map((t) => dot + 12 * k + ctx.measureText(t).width)
+      const spacing = 36 * k
+      let lx = (w - (widths.reduce((a, c) => a + c, 0) + spacing * (items.length - 1))) / 2
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'middle'
+      items.forEach((text, i) => {
+        ctx.fillStyle = css(p.text, MODE_SHADE[i])
+        ctx.beginPath()
+        ctx.arc(lx + dot / 2, 1556 * k, dot / 2, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = css(p.textMuted)
+        ctx.fillText(text, lx + dot + 12 * k, 1558 * k)
+        lx += widths[i] + spacing
+      })
+    }
+
+    ctx.globalAlpha = state.outroAlpha * smoothstep(0.7, 1, state.outroAlpha)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillStyle = css(p.textMuted)
+    ctx.font = `600 ${32 * k}px ${SANS}`
+    ctx.fillText(film.stats.map((st) => `${st.value} ${st.label}`).join(' · '), w / 2, 1626 * k)
     ctx.globalAlpha = 1
   }
 }
