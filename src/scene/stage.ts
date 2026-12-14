@@ -1,0 +1,456 @@
+// Draws one frame of the film for a given FrameState. Holds no animation state of its own.
+import {
+  AmbientLight,
+  BackSide,
+  BufferAttribute,
+  BufferGeometry,
+  CircleGeometry,
+  DirectionalLight,
+  DynamicDrawUsage,
+  Group,
+  IcosahedronGeometry,
+  InstancedMesh,
+  LineBasicMaterial,
+  LineSegments,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  Quaternion,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  Vector3,
+  WebGLRenderer,
+} from 'three'
+import { Line2 } from 'three/examples/jsm/lines/Line2.js'
+import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
+import { type Vec3, clamp, hash01, northTangent, rotateAround, slerp, toUnit } from '../geo/math'
+import type { Mode } from '../state/trip'
+import type { Film } from './film'
+import { buildGlobeGeometry, colorizeLand } from './globe'
+import { type ScreenPoint, drawOverlay, drawSky } from './overlay'
+import { type Palette, toColor } from './palette'
+import { type FrameState, planeAlt } from './timeline'
+import { type VehicleSet, buildVehicles } from './vehicles'
+
+const ROUTE_POINTS = 160
+const CLOUD_COUNT = 420
+const V = (v: Vec3) => new Vector3(v[0], v[1], v[2])
+
+const HAZE_VERTEX = /* glsl */ `
+  varying vec3 vN;
+  varying vec3 vV;
+  void main() {
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vN = normalize(normalMatrix * normal);
+    vV = normalize(-mv.xyz);
+    gl_Position = projectionMatrix * mv;
+  }
+`
+// Fades the surface into the sky colour toward the horizon, like distance haze.
+const HAZE_FRAGMENT = /* glsl */ `
+  uniform vec3 color;
+  uniform float strength;
+  varying vec3 vN;
+  varying vec3 vV;
+  void main() {
+    float f = 1.0 - max(dot(normalize(vN), normalize(vV)), 0.0);
+    gl_FragColor = vec4(color, pow(f, 2.6) * strength);
+    #include <colorspace_fragment>
+  }
+`
+// Soft glow just outside the edge of the globe.
+const GLOW_FRAGMENT = /* glsl */ `
+  uniform vec3 color;
+  uniform float strength;
+  varying vec3 vN;
+  varying vec3 vV;
+  void main() {
+    float f = abs(dot(normalize(vN), normalize(vV)));
+    gl_FragColor = vec4(color, pow(smoothstep(0.0, 0.42, f), 1.6) * strength);
+    #include <colorspace_fragment>
+  }
+`
+
+interface RouteLine {
+  line: Line2
+  casing: Line2
+}
+
+export class Stage {
+  /** The finished frame: sky, globe and words. This is what the preview shows and the export records. */
+  readonly canvas: HTMLCanvasElement
+  readonly width: number
+  readonly height: number
+
+  private readonly ctx: CanvasRenderingContext2D
+  private readonly renderer: WebGLRenderer
+  private readonly scene = new Scene()
+  private readonly camera = new PerspectiveCamera(40, 9 / 16, 0.01, 10)
+  private readonly ocean: Mesh<SphereGeometry, MeshBasicMaterial>
+  private readonly land: Mesh
+  private readonly borders: LineSegments<never, LineBasicMaterial>
+  private readonly coast: LineSegments<never, LineBasicMaterial>
+  private readonly haze: Mesh<SphereGeometry, ShaderMaterial>
+  private readonly glow: Mesh<SphereGeometry, ShaderMaterial>
+  private readonly clouds: InstancedMesh
+  private readonly sun = new DirectionalLight(0xffffff, 2.2)
+  private readonly vehicles: VehicleSet
+  private readonly vehicleRoot = new Group()
+  private readonly shadow: Mesh<CircleGeometry, MeshBasicMaterial>
+  private readonly routeGroup = new Group()
+  private readonly pinGroup = new Group()
+  private readonly graticule: LineSegments<BufferGeometry, LineBasicMaterial>
+  private cityDots: InstancedMesh | null = null
+  private cityDotSource: Vec3[] | null = null
+  private readonly cityDotMaterial = new MeshBasicMaterial({ transparent: true, opacity: 0.9 })
+  private routes: RouteLine[] = []
+  private pins: Group[] = []
+  private pinRing = new MeshBasicMaterial()
+  private pinDot = new MeshBasicMaterial()
+  private lineMaterial: LineMaterial
+  private casingMaterial: LineMaterial
+  private film: Film | null = null
+  private palette: Palette
+  streakStrength = 1
+
+  constructor(width: number, height: number, palette: Palette) {
+    this.width = width
+    this.height = height
+    this.palette = palette
+    this.canvas = document.createElement('canvas')
+    this.canvas.width = width
+    this.canvas.height = height
+    const ctx = this.canvas.getContext('2d')
+    if (!ctx) throw new Error('This browser could not create a 2D canvas')
+    this.ctx = ctx
+
+    this.renderer = new WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: true })
+    this.renderer.setPixelRatio(1)
+    this.renderer.setSize(width, height, false)
+    this.renderer.setClearColor(0x000000, 0)
+    this.camera.aspect = width / height
+
+    const geo = buildGlobeGeometry()
+    this.ocean = new Mesh(new SphereGeometry(1, 256, 128), new MeshBasicMaterial())
+    this.land = new Mesh(geo.land, new MeshBasicMaterial({ vertexColors: true }))
+    this.borders = new LineSegments(geo.borders as never, new LineBasicMaterial({ transparent: true, opacity: 0.6 }))
+    this.coast = new LineSegments(geo.coast as never, new LineBasicMaterial({ transparent: true, opacity: 0.95 }))
+    this.haze = new Mesh(
+      new SphereGeometry(1.004, 96, 48),
+      new ShaderMaterial({
+        vertexShader: HAZE_VERTEX,
+        fragmentShader: HAZE_FRAGMENT,
+        uniforms: { color: { value: toColor(palette.haze) }, strength: { value: 0.85 } },
+        transparent: true,
+        depthWrite: false,
+      }),
+    )
+    this.glow = new Mesh(
+      new SphereGeometry(1.07, 96, 48),
+      new ShaderMaterial({
+        vertexShader: HAZE_VERTEX,
+        fragmentShader: GLOW_FRAGMENT,
+        uniforms: { color: { value: toColor(palette.haze) }, strength: { value: 0.7 } },
+        transparent: true,
+        depthWrite: false,
+        side: BackSide,
+      }),
+    )
+    this.graticule = this.buildGraticule()
+    this.scene.add(this.glow, this.ocean, this.graticule, this.land, this.borders, this.coast)
+
+    this.clouds = this.buildClouds()
+    this.scene.add(this.clouds)
+
+    this.lineMaterial = new LineMaterial({ linewidth: (7 * height) / 1920, transparent: true })
+    this.casingMaterial = new LineMaterial({ linewidth: (15 * height) / 1920, transparent: true, opacity: 0.28, depthWrite: false })
+    this.lineMaterial.resolution.set(width, height)
+    this.casingMaterial.resolution.set(width, height)
+    this.scene.add(this.routeGroup, this.pinGroup)
+
+    this.shadow = new Mesh(new CircleGeometry(1, 28), new MeshBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false }))
+    this.shadow.visible = false
+    this.scene.add(this.shadow)
+
+    this.vehicles = buildVehicles(palette)
+    for (const g of Object.values(this.vehicles.groups)) {
+      g.visible = false
+      this.vehicleRoot.add(g)
+    }
+    this.vehicleRoot.matrixAutoUpdate = false
+    this.scene.add(this.vehicleRoot)
+    this.scene.add(new AmbientLight(0xffffff, 1.9), this.sun, this.sun.target)
+    this.scene.add(this.haze)
+
+    this.setPalette(palette)
+  }
+
+  /** Faint lines every 15 degrees. They sit under the land, so they only show on water and give the sea a sense of speed. */
+  private buildGraticule(): LineSegments<BufferGeometry, LineBasicMaterial> {
+    const pts: number[] = []
+    const r = 1.00015
+    const seg = (lat0: number, lon0: number, lat1: number, lon1: number) => {
+      const a = toUnit(lat0, lon0)
+      const b = toUnit(lat1, lon1)
+      pts.push(a[0] * r, a[1] * r, a[2] * r, b[0] * r, b[1] * r, b[2] * r)
+    }
+    for (let lon = -180; lon < 180; lon += 15) for (let lat = -80; lat < 80; lat += 1) seg(lat, lon, lat + 1, lon)
+    for (let lat = -75; lat <= 75; lat += 15) for (let lon = -180; lon < 180; lon += 1) seg(lat, lon, lat, lon + 1)
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pts), 3))
+    return new LineSegments(g, new LineBasicMaterial({ transparent: true, opacity: 0.3 }))
+  }
+
+  private setCityDots(dots: Vec3[]): void {
+    if (this.cityDotSource === dots) return
+    this.cityDotSource = dots
+    if (this.cityDots) {
+      this.scene.remove(this.cityDots)
+      this.cityDots.dispose()
+    }
+    const mesh = new InstancedMesh(new CircleGeometry(0.0011, 10), this.cityDotMaterial, dots.length)
+    const m = new Matrix4()
+    const q = new Quaternion()
+    const forward = new Vector3(0, 0, 1)
+    const one = new Vector3(1, 1, 1)
+    dots.forEach((d, i) => {
+      const dir = V(d)
+      q.setFromUnitVectors(forward, dir)
+      m.compose(dir.clone().multiplyScalar(1.0006), q, one)
+      mesh.setMatrixAt(i, m)
+    })
+    this.cityDots = mesh
+    this.scene.add(mesh)
+  }
+
+  private buildClouds(): InstancedMesh {
+    const mesh = new InstancedMesh(
+      new IcosahedronGeometry(1, 2),
+      new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false }),
+      CLOUD_COUNT,
+    )
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage)
+    const m = new Matrix4()
+    const q = new Quaternion()
+    const up = new Vector3(0, 1, 0)
+    for (let i = 0; i < CLOUD_COUNT; i++) {
+      const y = 1 - 2 * hash01(i * 5 + 1)
+      const phi = hash01(i * 5 + 2) * Math.PI * 2
+      const r = Math.sqrt(1 - y * y)
+      const dir = new Vector3(r * Math.cos(phi), y, r * Math.sin(phi))
+      const size = 0.004 + hash01(i * 5 + 3) * 0.011
+      q.setFromUnitVectors(up, dir)
+      m.compose(dir.clone().multiplyScalar(1.016 + hash01(i * 5 + 4) * 0.03), q, new Vector3(size * 1.5, size * 0.5, size * 1.1))
+      mesh.setMatrixAt(i, m)
+    }
+    return mesh
+  }
+
+  setPalette(p: Palette): void {
+    this.palette = p
+    this.ocean.material.color.copy(toColor(p.ocean))
+    colorizeLand(this.land.geometry, p)
+    this.borders.material.color.copy(toColor(p.border))
+    this.graticule.material.color.copy(toColor(p.border))
+    this.cityDotMaterial.color.copy(toColor(p.border))
+    this.coast.material.color.copy(toColor(p.border))
+    this.haze.material.uniforms.color.value = toColor(p.haze)
+    this.glow.material.uniforms.color.value = toColor(p.haze)
+    this.lineMaterial.color.copy(toColor(p.accent))
+    this.casingMaterial.color.copy(toColor(p.ink))
+    this.pinRing.color.copy(toColor(p.ink))
+    this.pinDot.color.copy(toColor(p.accent))
+    this.shadow.material.color.copy(toColor(p.ink))
+    this.vehicles.setPalette(p)
+  }
+
+  setFilm(film: Film | null): void {
+    this.film = film
+    for (const r of this.routes) {
+      r.line.geometry.dispose()
+      r.casing.geometry.dispose()
+    }
+    this.routeGroup.clear()
+    this.pinGroup.clear()
+    this.routes = []
+    this.pins = []
+    if (!film) return
+    this.setCityDots(film.cityDots)
+
+    for (const leg of film.timeline.legs) {
+      const pts: number[] = []
+      for (let i = 0; i < ROUTE_POINTS; i++) {
+        const u = i / (ROUTE_POINTS - 1)
+        const p = slerp(leg.a, leg.b, u)
+        const r = 1.0009 + planeAlt(leg.cruiseAlt, u)
+        pts.push(p[0] * r, p[1] * r, p[2] * r)
+      }
+      const make = (material: LineMaterial, order: number) => {
+        const g = new LineGeometry()
+        g.setPositions(pts)
+        const line = new Line2(g, material)
+        line.renderOrder = order
+        line.frustumCulled = false
+        this.routeGroup.add(line)
+        return line
+      }
+      this.routes.push({ casing: make(this.casingMaterial, 1), line: make(this.lineMaterial, 2) })
+    }
+
+    const circle = new CircleGeometry(1, 36)
+    for (const stop of film.timeline.stops) {
+      const pin = new Group()
+      const ring = new Mesh(circle, this.pinRing)
+      const dot = new Mesh(circle, this.pinDot)
+      dot.scale.setScalar(0.62)
+      dot.position.z = 0.01
+      ring.renderOrder = 3
+      dot.renderOrder = 4
+      pin.add(ring, dot)
+      pin.position.copy(V(stop)).multiplyScalar(1.0011)
+      pin.lookAt(V(stop).multiplyScalar(2))
+      this.pinGroup.add(pin)
+      this.pins.push(pin)
+    }
+  }
+
+  /** A slow turn of the bare globe, shown before any stop exists. */
+  private idleState(seconds: number): FrameState {
+    const focus = toUnit(18, -30 + seconds * 6)
+    return {
+      t: seconds,
+      phase: 'intro',
+      focus,
+      focusAlt: 0,
+      heading: rotateAround(northTangent(focus), focus, 0.12),
+      cam: { dist: 4.3, pitch: 88, fov: 38, yaw: 0 },
+      vehicle: null,
+      legProgress: [],
+      stopReveal: [],
+      card: null,
+      leg: null,
+      speed: 0,
+      titleAlpha: 0,
+      outroAlpha: 0,
+    }
+  }
+
+  render(frame: FrameState | null, idleSeconds = 0): void {
+    const state = frame ?? this.idleState(idleSeconds)
+    const up = V(state.focus)
+    const travel = V(state.heading)
+    const heading = travel.clone().applyAxisAngle(up, state.cam.yaw)
+    const pitch = (state.cam.pitch * Math.PI) / 180
+    const dist = state.cam.dist
+    const vehicleIn = state.vehicle ? clamp(state.vehicle.scale, 0, 1) : 0
+
+    const anchor = up.clone().multiplyScalar(1 + state.focusAlt + dist * 0.02 * vehicleIn)
+    const back = heading.clone().multiplyScalar(-Math.cos(pitch)).addScaledVector(up, Math.sin(pitch))
+    this.camera.position.copy(anchor).addScaledVector(back, dist)
+    // Look a little ahead of the vehicle so it sits in the lower third with the road in front of it.
+    const target = anchor.clone().addScaledVector(travel, dist * 0.2 * vehicleIn)
+    this.camera.up.copy(heading).multiplyScalar(Math.sin(pitch)).addScaledVector(up, Math.cos(pitch))
+    this.camera.lookAt(target)
+    this.camera.fov = state.cam.fov
+    this.camera.near = Math.max(0.0004, dist * 0.03)
+    this.camera.far = this.camera.position.length() + 1.3
+    this.camera.updateProjectionMatrix()
+    this.camera.updateMatrixWorld()
+
+    const right = new Vector3().crossVectors(heading, up)
+    this.sun.target.position.copy(anchor)
+    this.sun.position.copy(anchor).addScaledVector(up, 1).addScaledVector(right, 0.7).addScaledVector(heading, -0.5)
+
+    this.routes.forEach((r, i) => {
+      const count = Math.round((state.legProgress[i] ?? 0) * (ROUTE_POINTS - 1))
+      r.line.geometry.instanceCount = count
+      r.casing.geometry.instanceCount = count
+      r.line.visible = r.casing.visible = count > 0
+    })
+    this.pins.forEach((pin, i) => {
+      const reveal = state.stopReveal[i] ?? 0
+      pin.visible = reveal > 0.001
+      pin.scale.setScalar(Math.max(0.0001, reveal * dist * 0.0135))
+    })
+
+    for (const g of Object.values(this.vehicles.groups)) g.visible = false
+    this.shadow.visible = false
+    if (state.vehicle && state.vehicle.scale > 0.001) this.placeVehicle(state, dist)
+
+    this.renderer.render(this.scene, this.camera)
+
+    const points: ScreenPoint[] = []
+    if (this.film) {
+      const v = new Vector3()
+      for (const stop of this.film.timeline.stops) {
+        const p = V(stop)
+        const facing = p.dot(this.camera.position.clone().sub(p)) > 0
+        v.copy(p).project(this.camera)
+        points.push({ x: (v.x * 0.5 + 0.5) * this.width, y: (-v.y * 0.5 + 0.5) * this.height, visible: facing && v.z < 1 })
+      }
+    }
+
+    drawSky(this.ctx, this.width, this.height, this.palette)
+    this.ctx.drawImage(this.renderer.domElement, 0, 0, this.width, this.height)
+    if (this.film && frame) {
+      drawOverlay(this.ctx, this.width, this.height, state, this.film, this.palette, points, this.streakStrength)
+    }
+  }
+
+  private placeVehicle(state: FrameState, dist: number): void {
+    const v = state.vehicle!
+    const mode: Mode = v.mode
+    const size = dist * 0.27 * v.scale
+    const up = V(v.pos)
+    const forward = V(v.heading).applyAxisAngle(new Vector3().crossVectors(V(v.heading), up).normalize(), v.climb)
+    const side = new Vector3().crossVectors(forward, up).normalize()
+    const top = new Vector3().crossVectors(side, forward).normalize()
+
+    // Small motions that tell the modes apart: the plane banks, the boat rolls, the car and train sit flat.
+    const wobble = new Matrix4()
+    let lift = 0
+    if (mode === 'plane') {
+      wobble.makeRotationX(Math.sin(state.t * 1.4) * 0.1)
+      lift = size * 0.1
+    } else if (mode === 'boat') {
+      wobble.makeRotationX(Math.sin(state.t * 2.3) * 0.09).multiply(new Matrix4().makeRotationZ(Math.sin(state.t * 1.7) * 0.05))
+      lift = Math.sin(state.t * 2.3) * size * 0.012
+    } else if (mode === 'car') {
+      lift = Math.abs(Math.sin(state.t * 9)) * size * 0.008
+    }
+
+    const position = up.clone().multiplyScalar(1.0009 + v.alt).addScaledVector(top, lift + size * 0.03)
+    const basis = new Matrix4().makeBasis(forward, top, side).multiply(wobble)
+    basis.scale(new Vector3(size, size, size)).setPosition(position)
+    this.vehicleRoot.matrix.copy(basis)
+    this.vehicleRoot.matrixWorldNeedsUpdate = true
+    this.vehicles.groups[mode].visible = true
+
+    this.shadow.visible = true
+    this.shadow.position.copy(up).multiplyScalar(1.0007)
+    this.shadow.lookAt(up.clone().multiplyScalar(2))
+    const spread = 1 + v.alt / Math.max(dist, 1e-4)
+    this.shadow.scale.set(size * 0.42 * spread, size * 0.26 * spread, 1)
+    this.shadow.material.opacity = 0.22 / spread
+  }
+
+  dispose(): void {
+    this.setFilm(null)
+    this.vehicles.dispose()
+    this.ocean.geometry.dispose()
+    this.haze.geometry.dispose()
+    this.glow.geometry.dispose()
+    this.clouds.geometry.dispose()
+    this.graticule.geometry.dispose()
+    this.cityDots?.dispose()
+    this.cityDotMaterial.dispose()
+    this.shadow.geometry.dispose()
+    this.lineMaterial.dispose()
+    this.casingMaterial.dispose()
+    this.renderer.dispose()
+    this.renderer.forceContextLoss()
+  }
+}
