@@ -4,6 +4,8 @@ Turn a trip into a short animated map video. Add your stops, set the dates, pick
 
 The project started as a study of [mult.dev](https://mult.dev/) and keeps five ideas from it: a transport mode per leg, an animated route between stops, a camera that follows the vehicle, place names on screen, and a video you can share. The look, the code and the globe are original.
 
+Live: https://waypoint-topaz-iota.vercel.app
+
 ## What it does
 
 - **Phone first.** On a phone the trip and the video each take the whole screen, switched by two tabs. The add-a-stop field stays in reach while the list scrolls. Touch targets are 44 px or more.
