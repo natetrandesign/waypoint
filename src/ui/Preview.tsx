@@ -19,13 +19,15 @@ interface Props {
   /** Clip length as a share of the natural length. Playback runs at 1 / pace. */
   pace: number
   onPace: (pace: number) => void
-  /** False while the preview is off screen, as on a phone showing the trip tab. */
+  /** False while the film is not on screen, as on a phone showing the trip tab. */
   visible: boolean
+  /** True when the picture sits behind the trip editor: the finished route, still, with no words on it. */
+  backdrop: boolean
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
-export function Preview({ film, palette, streakStrength, stopCount, pace, onPace, visible }: Props) {
+export function Preview({ film, palette, streakStrength, stopCount, pace, onPace, visible, backdrop }: Props) {
   const paceId = useId()
   const frameRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage | null>(null)
@@ -36,8 +38,13 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
   useEffect(() => {
     paceRef.current = pace
   }, [pace])
+  const backdropRef = useRef(backdrop)
   const playingRef = useRef(false)
   const dirtyRef = useRef(true)
+  useEffect(() => {
+    backdropRef.current = backdrop
+    dirtyRef.current = true
+  }, [backdrop])
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
   const [ready, setReady] = useState(false)
@@ -93,7 +100,8 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
           dirtyRef.current = true
         }
         if (dirtyRef.current) {
-          stage.render(sampleTimeline(f.timeline, timeRef.current))
+          if (backdropRef.current) stage.render(sampleTimeline(f.timeline, f.timeline.duration), 0, true)
+          else stage.render(sampleTimeline(f.timeline, timeRef.current))
           dirtyRef.current = false
         }
       }

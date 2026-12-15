@@ -5,6 +5,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   CircleGeometry,
+  CylinderGeometry,
   DirectionalLight,
   DoubleSide,
   DynamicDrawUsage,
@@ -16,9 +17,12 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
+  OctahedronGeometry,
   PerspectiveCamera,
   PlaneGeometry,
   Quaternion,
+  RingGeometry,
   Scene,
   ShaderMaterial,
   SphereGeometry,
@@ -35,7 +39,7 @@ import { type MapDetail, loadMapDetail } from './detail'
 import type { Film } from './film'
 import { buildGlobeGeometry, colorizeLand } from './globe'
 import { LandMaterial } from './landMaterial'
-import { type ScreenPoint, drawOverlay, drawSky } from './overlay'
+import { type BeaconPoint, type ScreenPoint, drawOverlay, drawSky } from './overlay'
 import { type Palette, toColor } from './palette'
 import { type FrameState, planeAlt } from './timeline'
 import { type VehicleSet, buildVehicles } from './vehicles'
@@ -122,6 +126,17 @@ const TRAIL_FRAGMENT = /* glsl */ `
   }
 `
 
+// The beam of light standing on the stop the vehicle is heading for: bright at the ground, gone at the top.
+const BEAM_FRAGMENT = /* glsl */ `
+  uniform vec3 color;
+  uniform float strength;
+  varying vec2 vUv;
+  void main() {
+    gl_FragColor = vec4(color, pow(1.0 - vUv.y, 1.7) * strength);
+    #include <colorspace_fragment>
+  }
+`
+
 /** One strip behind the vehicle in its own space: nose is +X, so the strip runs toward -X. */
 function trailStrip(length: number, width: number, x: number, y: number, z: number, splay: number): PlaneGeometry {
   const g = new PlaneGeometry(length, width)
@@ -135,7 +150,11 @@ function trailStrip(length: number, width: number, x: number, y: number, z: numb
 interface RouteLine {
   line: Line2
   casing: Line2
+  /** The whole leg, drawn faintly ahead of the vehicle while it is on this leg. */
+  ghost: Line2
 }
+
+const UP_Y = new Vector3(0, 1, 0)
 
 export class Stage {
   /** The finished frame: sky, globe and words. This is what the preview shows and the export records. */
@@ -191,6 +210,15 @@ export class Stage {
   private pinDot = new MeshBasicMaterial()
   private lineMaterial: LineMaterial
   private casingMaterial: LineMaterial
+  private ghostMaterial: LineMaterial
+  /** Marks the stop the vehicle is heading for: a beam, a turning marker above it and rings on the ground. */
+  private readonly beacon = new Group()
+  private readonly beam: Mesh<CylinderGeometry, ShaderMaterial>
+  private readonly beaconHead: Mesh<OctahedronGeometry, MeshLambertMaterial>
+  private readonly beaconRings: Mesh<RingGeometry, MeshBasicMaterial>[] = []
+  /** A small, soft copy of the picture under the words. The overlay cuts its frosted cards from it. */
+  private readonly frostMid: HTMLCanvasElement
+  private readonly frost: HTMLCanvasElement
   private film: Film | null = null
   private palette: Palette
   streakStrength = 1
@@ -259,9 +287,42 @@ export class Stage {
 
     this.lineMaterial = new LineMaterial({ linewidth: (7 * height) / 1920, transparent: true })
     this.casingMaterial = new LineMaterial({ linewidth: (15 * height) / 1920, transparent: true, opacity: 0.28, depthWrite: false })
+    this.ghostMaterial = new LineMaterial({ linewidth: (4 * height) / 1920, transparent: true, opacity: 0, depthWrite: false })
     this.lineMaterial.resolution.set(width, height)
     this.casingMaterial.resolution.set(width, height)
+    this.ghostMaterial.resolution.set(width, height)
     this.scene.add(this.routeGroup, this.pinGroup)
+
+    this.beam = new Mesh(
+      new CylinderGeometry(0.35, 1, 1, 28, 1, true).translate(0, 0.5, 0),
+      new ShaderMaterial({
+        vertexShader: TRAIL_VERTEX,
+        fragmentShader: BEAM_FRAGMENT,
+        uniforms: { color: { value: toColor(palette.accent) }, strength: { value: 0 } },
+        transparent: true,
+        depthWrite: false,
+        side: DoubleSide,
+      }),
+    )
+    this.beaconHead = new Mesh(new OctahedronGeometry(1), new MeshLambertMaterial())
+    const ring = new RingGeometry(0.8, 1, 56).rotateX(-Math.PI / 2)
+    for (let i = 0; i < 2; i++) {
+      const mesh = new Mesh(ring, new MeshBasicMaterial({ transparent: true, depthWrite: false, side: DoubleSide }))
+      this.beaconRings.push(mesh)
+      this.beacon.add(mesh)
+    }
+    this.beam.renderOrder = 5
+    this.beaconHead.renderOrder = 6
+    this.beacon.add(this.beam, this.beaconHead)
+    this.beacon.visible = false
+    this.scene.add(this.beacon)
+
+    this.frostMid = document.createElement('canvas')
+    this.frostMid.width = Math.ceil(width / 4)
+    this.frostMid.height = Math.ceil(height / 4)
+    this.frost = document.createElement('canvas')
+    this.frost.width = Math.ceil(width / 16)
+    this.frost.height = Math.ceil(height / 16)
 
     this.shadow = new Mesh(new CircleGeometry(1, 28), new MeshBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false }))
     this.shadow.visible = false
@@ -387,6 +448,10 @@ export class Stage {
     this.glow.material.uniforms.color.value = toColor(p.atmosphere)
     this.lineMaterial.color.copy(toColor(p.accent))
     this.casingMaterial.color.copy(toColor(p.ink))
+    this.ghostMaterial.color.copy(toColor(p.accent))
+    this.beam.material.uniforms.color.value = toColor(p.accent)
+    this.beaconHead.material.color.copy(toColor(p.accent))
+    for (const r of this.beaconRings) r.material.color.copy(toColor(p.accent))
     this.pinRing.color.copy(toColor(p.ink))
     this.pinDot.color.copy(toColor(p.accent))
     this.shadow.material.color.copy(toColor(p.ink))
@@ -399,6 +464,7 @@ export class Stage {
     for (const r of this.routes) {
       r.line.geometry.dispose()
       r.casing.geometry.dispose()
+      r.ghost.geometry.dispose()
     }
     this.routeGroup.clear()
     this.pinGroup.clear()
@@ -424,7 +490,7 @@ export class Stage {
         this.routeGroup.add(line)
         return line
       }
-      this.routes.push({ casing: make(this.casingMaterial, 1), line: make(this.lineMaterial, 2) })
+      this.routes.push({ ghost: make(this.ghostMaterial, 0.9), casing: make(this.casingMaterial, 1), line: make(this.lineMaterial, 2) })
     }
 
     const circle = new CircleGeometry(1, 36)
@@ -465,7 +531,8 @@ export class Stage {
     }
   }
 
-  render(frame: FrameState | null, idleSeconds = 0): void {
+  /** With bare set, the words are left off: the picture alone, as a backdrop for the trip editor. */
+  render(frame: FrameState | null, idleSeconds = 0, bare = false): void {
     const state = frame ?? this.idleState(idleSeconds)
     const up = V(state.focus)
     const travel = V(state.heading)
@@ -507,12 +574,47 @@ export class Stage {
       if (i > 1) o.visible = closeness > 0.01
     })
 
+    // Where the vehicle is heading: the rest of the leg drawn faintly, and a beacon standing on the stop.
+    const legU = state.leg ? state.leg.u : 0
+    const ahead = state.leg && !bare ? clamp((legU - 0.03) / 0.08, 0, 1) * clamp((0.96 - legU) / 0.08, 0, 1) : 0
+    this.ghostMaterial.opacity = 0.5 * ahead
     this.routes.forEach((r, i) => {
       const count = Math.round((state.legProgress[i] ?? 0) * (ROUTE_POINTS - 1))
       r.line.geometry.instanceCount = count
       r.casing.geometry.instanceCount = count
       r.line.visible = r.casing.visible = count > 0
+      r.ghost.visible = ahead > 0.001 && state.leg?.index === i
     })
+    let beaconPoint: BeaconPoint | null = null
+    this.beacon.visible = false
+    if (this.film && state.leg && ahead > 0.001) {
+      const to = V(this.film.timeline.legs[state.leg.index].b)
+      // Sized from the camera, so it reads at any zoom, and it grows as the vehicle closes in.
+      const size = dist * 0.55 + this.camera.position.distanceTo(to) * 0.22
+      this.beacon.visible = true
+      this.beacon.position.copy(to).multiplyScalar(1.001)
+      this.beacon.quaternion.setFromUnitVectors(UP_Y, to)
+      this.beam.scale.set(size * 0.014, size * 0.5 * ahead, size * 0.014)
+      this.beam.material.uniforms.strength.value = 0.9 * ahead
+      const headHeight = size * 0.17
+      this.beaconHead.position.set(0, headHeight + Math.sin(state.t * 2.2) * size * 0.006, 0)
+      this.beaconHead.scale.set(size * 0.022 * ahead, size * 0.034 * ahead, size * 0.022 * ahead)
+      this.beaconHead.rotation.y = state.t * 1.7
+      this.beaconRings.forEach((r, i) => {
+        const phase = (state.t * 0.55 + i * 0.5) % 1
+        r.scale.setScalar(size * (0.018 + 0.07 * phase))
+        r.material.opacity = (1 - phase) * 0.85 * ahead
+      })
+      // The name tag hangs above the marker. It is hidden when the globe is in the way.
+      const top = to.clone().multiplyScalar(1.001 + headHeight + size * 0.05)
+      const ray = top.clone().sub(this.camera.position)
+      const reach = ray.length()
+      ray.divideScalar(reach)
+      const along = clamp(-this.camera.position.dot(ray), 0, reach)
+      const clear = this.camera.position.clone().addScaledVector(ray, along).length() > 1.0004
+      const v = top.clone().project(this.camera)
+      if (clear && v.z < 1) beaconPoint = { x: (v.x * 0.5 + 0.5) * this.width, y: (-v.y * 0.5 + 0.5) * this.height, alpha: ahead }
+    }
     this.pins.forEach((pin, i) => {
       const reveal = state.stopReveal[i] ?? 0
       pin.visible = reveal > 0.001
@@ -539,8 +641,13 @@ export class Stage {
 
     drawSky(this.ctx, this.width, this.height, this.palette)
     this.ctx.drawImage(this.renderer.domElement, 0, 0, this.width, this.height)
-    if (this.film && frame) {
-      drawOverlay(this.ctx, this.width, this.height, state, this.film, this.palette, points, this.streakStrength)
+    if (this.film && frame && !bare) {
+      const mid = this.frostMid.getContext('2d')
+      const small = this.frost.getContext('2d')
+      if (!mid || !small) throw new Error('This browser could not create a 2D canvas for the frosted cards')
+      mid.drawImage(this.canvas, 0, 0, this.frostMid.width, this.frostMid.height)
+      small.drawImage(this.frostMid, 0, 0, this.frost.width, this.frost.height)
+      drawOverlay(this.ctx, this.width, this.height, state, this.film, this.palette, points, this.streakStrength, this.frost, beaconPoint)
     }
   }
 
@@ -611,6 +718,13 @@ export class Stage {
     this.shadow.geometry.dispose()
     this.lineMaterial.dispose()
     this.casingMaterial.dispose()
+    this.ghostMaterial.dispose()
+    this.beam.geometry.dispose()
+    this.beam.material.dispose()
+    this.beaconHead.geometry.dispose()
+    this.beaconHead.material.dispose()
+    this.beaconRings[0].geometry.dispose()
+    for (const r of this.beaconRings) r.material.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
   }

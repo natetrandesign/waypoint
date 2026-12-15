@@ -44,6 +44,8 @@ export interface Palette {
   dry: Oklch
   high: Oklch
   snow: Oklch
+  /** Bare rock on steep, high slopes. */
+  rock: Oklch
   /** Multiplied into slopes that face away from the sun. */
   shade: Oklch
   /** Main roads. Paler than the land, never the accent. */
@@ -53,7 +55,7 @@ export interface Palette {
   /** Thin blue rim of air at the edge of the globe, seen against space. */
   atmosphere: Oklch
   star: Oklch
-  /** Route line, pins, streaks. The almost-white yellow. */
+  /** Route line, pins, streaks, destination beacon. */
   accent: Oklch
   ink: Oklch
   /** Overlay text and the soft wash behind it. */
@@ -62,6 +64,10 @@ export interface Palette {
   scrim: Oklch
   pill: Oklch
   pillText: Oklch
+  /** Frosted cards behind the words in the film: the tint laid over the blurred map, and the text on it. */
+  glass: Oklch
+  glassText: Oklch
+  glassMuted: Oklch
 }
 
 // The navy close to black that the interface uses as its primary. Matches --navy in src/ui/styles.css.
@@ -74,27 +80,33 @@ export const PALETTES: Record<string, Palette> = {
     // Space behind the globe: the interface navy taken almost to black, so the sea and land carry the colour.
     skyTop: [0.12, 0.028, 262],
     skyBottom: [0.18, 0.045, 255],
-    ocean: [0.83, 0.065, 230],
-    land: [0.875, 0.085, 152],
-    landSpread: [0.03, 14],
+    ocean: [0.8, 0.075, 232],
+    // Land is a real leaf green now, deep enough that relief, snow and the lime route stand off it.
+    land: [0.7, 0.115, 143],
+    landSpread: [0.02, 7],
     border: [0.985, 0.04, 100],
-    forest: [0.8, 0.1, 156],
-    forestDeep: [0.68, 0.11, 158],
-    dry: [0.91, 0.06, 92],
-    high: [0.925, 0.04, 84],
+    forest: [0.53, 0.105, 147],
+    forestDeep: [0.4, 0.085, 150],
+    dry: [0.8, 0.07, 88],
+    high: [0.66, 0.055, 70],
     snow: [0.985, 0.008, 220],
-    shade: [0.8, 0.06, 190],
+    rock: [0.56, 0.02, 75],
+    shade: [0.58, 0.07, 215],
     road: [0.99, 0.018, 95],
     haze: [0.975, 0.035, 98],
     atmosphere: [0.86, 0.07, 232],
     star: [0.97, 0.03, 98],
-    accent: [0.975, 0.075, 100],
+    // Lime: the yellow accent pushed toward green, so the route reads on deep green land.
+    accent: [0.93, 0.2, 121],
     ink: INK,
     text: [0.97, 0.02, 98],
     textMuted: [0.86, 0.03, 240],
     scrim: [0.12, 0.028, 262],
-    pill: [0.93, 0.022, 240],
-    pillText: INK,
+    pill: INK,
+    pillText: [0.985, 0.008, 90],
+    glass: [0.985, 0.008, 90],
+    glassText: INK,
+    glassMuted: [0.36, 0.035, 255],
   },
   dusk: {
     id: 'dusk',
@@ -110,6 +122,7 @@ export const PALETTES: Record<string, Palette> = {
     dry: [0.91, 0.06, 92],
     high: [0.925, 0.04, 84],
     snow: [0.985, 0.008, 220],
+    rock: [0.6, 0.02, 75],
     shade: [0.8, 0.06, 190],
     road: [0.99, 0.018, 95],
     haze: [0.93, 0.06, 215],
@@ -120,8 +133,11 @@ export const PALETTES: Record<string, Palette> = {
     text: [0.975, 0.03, 98],
     textMuted: [0.86, 0.04, 222],
     scrim: [0.25, 0.05, 250],
-    pill: [0.975, 0.075, 100],
-    pillText: INK,
+    pill: INK,
+    pillText: [0.985, 0.008, 90],
+    glass: [0.985, 0.008, 90],
+    glassText: INK,
+    glassMuted: [0.36, 0.035, 255],
   },
 }
 

@@ -2,9 +2,9 @@
 
 ## Intent
 
-A pastel globe hanging in a near-black sky with stars. The blue sea and green land are the brightest things in the frame, so the eye goes to the map. Pale yellow marks anything the eye should follow. Calm when the camera holds on a stop, fast when it moves.
+A globe with real relief hanging in a near-black sky with stars. The land is a deep leaf green with lit and shaded slopes, bare rock and snow. The sea is a clear blue. Lime marks the route and the place it leads to. Calm when the camera holds on a stop, fast when it moves.
 
-The editor stays out of the way: warm paper, navy ink, no boxes inside boxes. The film is the product, so the preview gets the most space.
+The interface is frosted glass lying on the map: pale, see-through panels and pills, navy ink, heavy headings and plenty of empty space. On a phone the map is the page and everything else floats over it. The film is the product, so the map is never fully covered.
 
 ## Colour
 
@@ -19,27 +19,30 @@ All colours are OKLCH so lightness stays even across hues. The sea and land sit 
 | Highlight | 0.95 0.07 98 | Active search result, dragged stop |
 | Warn ink | 0.4 0.075 75 | Leg warnings |
 | Error ink | 0.45 0.14 28 | Errors only |
-| Film sea | 0.83 0.065 230 | Ocean |
-| Film land | 0.875 0.085 152 | Land. Each country shifts a little so borders read without heavy lines |
-| Film accent | 0.975 0.075 100 | Route line, pins, city dots, vehicle trim |
-| Film sky | 0.12 0.028 262 to 0.18 0.045 255 | Sky behind the globe, and the bands behind text |
-| Film text | 0.97 0.02 98 | Words on the dark bands |
+| Film sea | 0.8 0.075 232 | Ocean |
+| Film land | 0.7 0.115 143 | Lowland. Forest 0.53 0.105 147, high ground 0.66 0.055 70, rock 0.56 0.02 75, snow 0.985 0.008 220 are painted over it from the height and cover maps |
+| Lime | 0.93 0.2 121 | Route line, pins, destination beacon, vehicle trim. In the editor: the chosen transport mode and the play button |
+| Leaf deep | 0.56 0.15 143 | The thin line between two stops in the editor |
+| Film sky | 0.12 0.028 262 to 0.18 0.045 255 | Sky behind the globe, and the page behind the film |
+| Glass | 0.985 0.008 90 at 0.72 over the blurred picture | Frosted cards behind the words in the film. In the editor the same pale tint at 0.74 with a 26 px blur |
+| Glass text | 0.21 0.04 255, muted 0.36 0.035 255 | Words on the frosted cards |
 | Atmosphere | 0.86 0.07 232 | Thin blue rim around the globe |
 
 The film values live in `src/scene/palette.ts`, the editor values in `src/ui/styles.css`.
 
 Rules:
 
-- One accent. Yellow means "the route". It is never used for decoration in the editor.
+- One accent. Lime means "the route" and "the thing you chose". Text is never lime: lime is a fill with navy on it.
 - No pure white and no pure black.
-- Text on the film is light and sits on a dark band in the sky colour, with a few stars, at up to 0.9 opacity. The band is only as tall as the words on screen need. The date pill is light with navy text.
+- Text on the film is navy and sits on a frosted card: the picture behind it blurred, under a pale tint, with a thin bright edge. Cards are only as big as their words. Pills on a card are navy with light text. Measured contrast of the smallest text on a card is 5.5 to 1 or better on the sample trip.
+- While a leg plays, the rest of that leg is drawn as a faint lime line and a beam of light with a turning marker and ground rings stands on the destination, so the eye can see where the vehicle is going.
 - Stop names on the closing map have a dark outline, because they sit on the map itself.
-- The sea is shaded by the sun with a soft glint, and the land keeps its hill shading and contour lines. Nothing dark is laid over the middle of the frame.
+- The sea is shaded by the sun with a soft glint. The land is lit at two sizes of slope, valleys are shaded, and fine creases appear near the camera. Nothing dark is laid over the middle of the frame.
 - A second palette, Dusk, exists in the tuning panel. Daylight is the default and the only one tested.
 
 ## Type
 
-- **National Park** (drawn from US trail signs) for the wordmark, the trip title, city names and big numbers, at weight 600 to 700.
+- **National Park** (drawn from US trail signs) for the wordmark, the trip title, city names and big numbers, at weight 750 to 800. Headings are large: 34 px for the trip title on a phone.
 - **Overpass** (highway sign lettering) for everything else, at weights 450 (body) and 600 (labels and buttons).
 - Both are self-hosted. The site's content security policy does not allow font CDNs.
 
@@ -49,14 +52,15 @@ One scale: 2, 4, 8, 12, 16, 24, 32 px (`--s-0` to `--s-6`). Every padding, gap a
 
 ## Shape and depth
 
-- Corners are small: 8 px on the stage and dialog, 4 to 6 px on controls.
-- The editor has no panel around it and stops have no cards. Space and one rule under the title do the grouping.
-- No shadows except the dialog. A hairline where two same colour surfaces meet.
+- Controls are pills. Panels, the film frame and the dialog have 28 px corners, fields 14 px.
+- Stops have no cards. On a phone the whole itinerary is one frosted sheet over the map. Space does the grouping inside it.
+- Floating pieces (the pills, the tab tray, the sheet, the dialog) carry one soft shadow and a thin bright edge. Nothing else has a shadow.
+- Blur is only used on pieces that stay still over a still picture. The film itself is never under a live blur.
 
 ## Layout
 
 - Desktop: editor on the left in a fixed column, preview on the right, one primary action (Export video) top right.
-- Under 900 px, Trip and Video are two tabs and each takes the whole screen. The phone is the first screen this is designed for.
+- Under 900 px the map fills the screen. Trip shows the finished route behind a frosted sheet that slides up over it. Video shows the film on black. The wordmark, Export and a two pill tab tray at the thumb float over both. The phone is the first screen this is designed for.
 - The preview is always a 9:16 frame at its real aspect ratio.
 
 ## Motion
@@ -86,7 +90,7 @@ Tunable values live in `DEFAULT_TUNING` in `src/scene/timeline.ts` and can be ch
 | Component | Notes |
 | --- | --- |
 | Stop row | Grip, number, name, country, date field, remove. The grip is a real button and works with space and arrow keys |
-| Mode picker | Four radio buttons shown as pictograms only. The chosen one is filled. Each has a hidden name for screen readers and a tooltip |
+| Mode picker | Four radio buttons shown as round pictograms only. The chosen one is lime. Each has a hidden name for screen readers and a tooltip |
 | Place search | Combobox with arrow key selection. Enter adds the top result |
 | Preview | Play or pause, restart, scrubber, timecode, clip length slider |
 | Export dialog | Ready, running with progress and cancel, done with playback and download, error |

@@ -8,13 +8,20 @@ import type { FrameState } from './timeline'
 
 // National Park is drawn from US trail signs and Overpass from highway signs: both are wayfinding type.
 export const DISPLAY = '"National Park Variable"'
-export const DISPLAY_WEIGHT = 600
+export const DISPLAY_WEIGHT = 750
 export const SANS = '"Overpass Variable"'
 
 export interface ScreenPoint {
   x: number
   y: number
   visible: boolean
+}
+
+/** Where the destination beacon's name tag goes on screen. */
+export interface BeaconPoint {
+  x: number
+  y: number
+  alpha: number
 }
 
 /** Small square stars at fixed places. Each one fades with the weight given for its height in the band. */
@@ -119,28 +126,38 @@ function steadyNumber(ctx: CanvasRenderingContext2D, text: string, x: number, ba
 
 const MODE_SHADE = [1, 0.62, 0.4, 0.24]
 
-function scrims(ctx: CanvasRenderingContext2D, w: number, h: number, p: Palette, top: number, bottom: number, topEnd: number, bottomStart: number): void {
-  if (top > 0.01) {
-    // Full strength over the top four fifths, where the words are, then a short fade into the map.
-    const g = ctx.createLinearGradient(0, 0, 0, h * topEnd)
-    g.addColorStop(0, css(p.scrim, 0.9 * top))
-    g.addColorStop(0.8, css(p.scrim, 0.74 * top))
-    g.addColorStop(1, css(p.scrim, 0))
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, w, h * topEnd)
-    // The same stars as the open sky, so the band behind the words reads as space and not as a grey bar.
-    stars(ctx, w, h, p, 501, 46, 0, h * 0.2, (v) => top * (1 - v) * 0.8)
-  }
-  if (bottom > 0.01) {
-    // The band starts only as high as the words on screen need, so the map keeps the rest of the frame.
-    const g = ctx.createLinearGradient(0, h * bottomStart, 0, h)
-    g.addColorStop(0, css(p.scrim, 0))
-    g.addColorStop(0.2, css(p.scrim, 0.86 * bottom))
-    g.addColorStop(1, css(p.scrim, 0.92 * bottom))
-    ctx.fillStyle = g
-    ctx.fillRect(0, h * bottomStart, w, h * (1 - bottomStart))
-    stars(ctx, w, h, p, 901, 46, h * 0.84, h, (v) => bottom * v * 0.8)
-  }
+/**
+ * A frosted card: the blurred picture shows through a pale tint, with a hairline round the edge.
+ * The words sit on these instead of on a dark band, so the map stays visible around and behind them.
+ */
+function glass(ctx: CanvasRenderingContext2D, frost: HTMLCanvasElement, w: number, h: number, k: number, p: Palette, x: number, y: number, gw: number, gh: number, alpha: number): void {
+  if (alpha < 0.01) return
+  const sx = frost.width / w
+  const sy = frost.height / h
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(x, y, gw, gh, 44 * k)
+  ctx.clip()
+  ctx.globalAlpha = alpha
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(frost, x * sx, y * sy, gw * sx, gh * sy, x, y, gw, gh)
+  ctx.fillStyle = css(p.glass, 0.72)
+  ctx.fillRect(x, y, gw, gh)
+  // Half of this line is clipped away, which leaves a thin bright edge inside the card.
+  ctx.lineWidth = 4 * k
+  ctx.strokeStyle = css(p.glass, 0.8)
+  ctx.beginPath()
+  ctx.roundRect(x, y, gw, gh, 44 * k)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/** Width of a number drawn by steadyNumber at this size. */
+function steadyWidth(ctx: CanvasRenderingContext2D, text: string, size: number): number {
+  ctx.font = `${DISPLAY_WEIGHT} ${size}px ${DISPLAY}`
+  const slot = ctx.measureText('0').width
+  return [...text].reduce((sum, c) => sum + (c >= '0' && c <= '9' ? slot : ctx.measureText(c).width), 0)
 }
 
 function streaks(ctx: CanvasRenderingContext2D, w: number, h: number, k: number, state: FrameState, p: Palette, strength: number): void {
@@ -156,7 +173,8 @@ function streaks(ctx: CanvasRenderingContext2D, w: number, h: number, k: number,
     const r0 = (0.16 + phase * 0.95) * reach
     const len = (60 + 340 * phase) * k * amount
     const alpha = Math.sin(Math.PI * phase) * Math.min(1, amount) * 0.75
-    ctx.strokeStyle = css(p.accent, alpha)
+    // Pale, not lime: the lime is kept for the route and the place it leads to.
+    ctx.strokeStyle = css(p.snow, alpha * 0.8)
     ctx.lineWidth = (1.5 + 3.5 * phase) * k
     ctx.beginPath()
     ctx.moveTo(cx + Math.cos(angle) * r0, cy + Math.sin(angle) * r0)
@@ -174,47 +192,39 @@ export function drawOverlay(
   p: Palette,
   points: ScreenPoint[],
   streakStrength: number,
+  frost: HTMLCanvasElement,
+  beacon: BeaconPoint | null,
 ): void {
   const k = h / 1920
   const margin = 76 * k
   const maxText = w - margin * 2
+  // Cards run a little wider than the words, so the words keep the 76 unit margin.
+  const edge = 40 * k
+  const cardWidth = w - edge * 2
+  const card = (y: number, bottom: number, alpha: number, x = edge, width = cardWidth) => glass(ctx, frost, w, h, k, p, x, y * k, width, (bottom - y) * k, alpha)
 
   streaks(ctx, w, h, k, state, p, streakStrength)
 
   const cardAlpha = state.card ? state.card.alpha : 0
   const legAlpha = state.leg ? smoothstep(0.02, 0.1, state.leg.u) * (1 - smoothstep(0.9, 0.98, state.leg.u)) : 0
-  // A title that wraps needs a taller band, or its lower lines would sit on the bright map.
-  let extraTitle = 0
-  if (state.titleAlpha > 0.01) {
-    ctx.font = `${DISPLAY_WEIGHT} ${104 * k}px ${DISPLAY}`
-    extraTitle = 104 * (wrap(ctx, film.title, maxText).slice(0, 3).length - 1)
-  }
-  if (state.outroAlpha > 0.01) {
-    ctx.font = `${DISPLAY_WEIGHT} ${86 * k}px ${DISPLAY}`
-    extraTitle = Math.max(extraTitle, 90 * (wrap(ctx, film.title, maxText).slice(0, 2).length - 1))
-  }
-  scrims(ctx, w, h, p, Math.max(state.titleAlpha, legAlpha, state.outroAlpha), Math.max(cardAlpha, state.outroAlpha, legAlpha * 0.9),
-    (653 + extraTitle) / 1920,
-    // Odometer only: low band. Arrival card and closing card: high enough for their first small label.
-    Math.max(0.57, 0.66 - 0.06 * cardAlpha - 0.09 * state.outroAlpha),
-  )
-
   // Trip title while the camera dives in.
   if (state.titleAlpha > 0.01) {
+    ctx.font = `${DISPLAY_WEIGHT} ${104 * k}px ${DISPLAY}`
+    const lines = wrap(ctx, film.title, maxText).slice(0, 3)
+    card(262, film.dateRange ? 400 + lines.length * 104 : 344 + lines.length * 104, state.titleAlpha)
     ctx.globalAlpha = state.titleAlpha
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = css(p.text)
+    ctx.fillStyle = css(p.glassText)
     ctx.font = `${DISPLAY_WEIGHT} ${104 * k}px ${DISPLAY}`
-    const lines = wrap(ctx, film.title, maxText).slice(0, 3)
-    let y = 400 * k - (1 - state.titleAlpha) * 24 * k
+    let y = 400 * k
     for (const line of lines) {
       ctx.fillText(line, w / 2, y)
       y += 104 * k
     }
     if (film.dateRange) {
-      ctx.font = `450 ${40 * k}px ${SANS}`
-      ctx.fillStyle = css(p.textMuted)
+      ctx.font = `500 ${40 * k}px ${SANS}`
+      ctx.fillStyle = css(p.glassMuted)
       ctx.fillText(film.dateRange, w / 2, y - 44 * k)
     }
     ctx.globalAlpha = 1
@@ -229,32 +239,66 @@ export function drawOverlay(
     let since = at
     while (since > 0 && leg.track[since - 1].primary === sample.primary) since--
     const fresh = smoothstep(0, 1.2, state.leg.u * last - since + 0.5)
+    const size = fitFont(ctx, sample.primary, DISPLAY, 104 * k, maxText, DISPLAY_WEIGHT)
+    const nameBase = 344 * k + size
+
+    // The marker's name tag first, so the cards sit over it if they ever meet.
+    if (beacon && beacon.y > 600 * k && beacon.y < 1340 * k) {
+      ctx.font = `600 ${34 * k}px ${SANS}`
+      const tagWidth = ctx.measureText(leg.toName).width + 52 * k
+      const tx = Math.min(Math.max(beacon.x - tagWidth / 2, edge), w - edge - tagWidth)
+      const ty = beacon.y - 78 * k
+      ctx.globalAlpha = legAlpha * beacon.alpha
+      ctx.strokeStyle = css(p.ink, 0.9)
+      ctx.lineWidth = 3 * k
+      ctx.beginPath()
+      ctx.moveTo(beacon.x, ty + 60 * k)
+      ctx.lineTo(beacon.x, beacon.y)
+      ctx.stroke()
+      ctx.fillStyle = css(p.accent)
+      ctx.beginPath()
+      ctx.roundRect(tx, ty, tagWidth, 60 * k, 30 * k)
+      ctx.fill()
+      ctx.fillStyle = css(p.ink)
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(leg.toName, tx + 26 * k, ty + 32 * k)
+    }
+
+    card(212, sample.near ? (nameBase + 96 * k) / k : (nameBase + 44 * k) / k, legAlpha)
     ctx.globalAlpha = legAlpha
     pill(ctx, `${MODE_LABEL[leg.mode]} to ${leg.toName}, ${leg.distanceLabel}`, margin, 250 * k, k, p)
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
     ctx.globalAlpha = legAlpha * (0.25 + 0.75 * fresh)
-    ctx.fillStyle = css(p.text)
-    const size = fitFont(ctx, sample.primary, DISPLAY, 90 * k, maxText, DISPLAY_WEIGHT)
-    ctx.fillText(sample.primary, margin, 344 * k + size)
+    ctx.fillStyle = css(p.glassText)
+    ctx.font = `${DISPLAY_WEIGHT} ${size}px ${DISPLAY}`
+    ctx.fillText(sample.primary, margin, nameBase)
     if (sample.near) {
-      ctx.font = `450 ${38 * k}px ${SANS}`
-      ctx.fillStyle = css(p.textMuted)
-      ctx.fillText(`near ${sample.near}`, margin + 4 * k, 344 * k + size + 60 * k)
+      ctx.font = `500 ${38 * k}px ${SANS}`
+      ctx.fillStyle = css(p.glassMuted)
+      ctx.fillText(`near ${sample.near}`, margin + 4 * k, nameBase + 60 * k)
     }
 
     // Odometer: the running total, so every leg visibly adds to the miles.
+    const odo = formatCount(leg.milesBefore + leg.miles * state.leg.u)
+    const odoWidth = steadyWidth(ctx, odo, 150 * k)
+    ctx.font = `500 ${44 * k}px ${SANS}`
+    const unitWidth = ctx.measureText('mi').width
+    ctx.font = `600 ${32 * k}px ${SANS}`
+    const odoCard = Math.max(odoWidth + 16 * k + unitWidth, ctx.measureText('Miles so far').width) + (margin - edge) * 2
+    card(1380, 1616, legAlpha, edge, odoCard)
     ctx.globalAlpha = legAlpha
     ctx.textAlign = 'left'
-    ctx.font = `600 ${32 * k}px ${SANS}`
-    ctx.fillStyle = css(p.textMuted)
-    ctx.fillText('Miles so far', margin + 4 * k, 1436 * k)
-    ctx.fillStyle = css(p.text)
-    const odoWidth = steadyNumber(ctx, formatCount(leg.milesBefore + leg.miles * state.leg.u), margin, 1570 * k, 150 * k, 'left')
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillStyle = css(p.glassMuted)
+    ctx.fillText('Miles so far', margin + 4 * k, 1440 * k)
+    ctx.fillStyle = css(p.glassText)
+    steadyNumber(ctx, odo, margin, 1574 * k, 150 * k, 'left')
     ctx.textAlign = 'left'
-    ctx.font = `450 ${44 * k}px ${SANS}`
-    ctx.fillStyle = css(p.textMuted)
-    ctx.fillText('mi', margin + odoWidth + 16 * k, 1570 * k)
+    ctx.font = `500 ${44 * k}px ${SANS}`
+    ctx.fillStyle = css(p.glassMuted)
+    ctx.fillText('mi', margin + odoWidth + 16 * k, 1574 * k)
     ctx.globalAlpha = 1
   }
 
@@ -262,20 +306,22 @@ export function drawOverlay(
   if (state.card && cardAlpha > 0.01 && state.outroAlpha < 0.01) {
     const stop = film.stops[state.card.stop]
     const rise = (1 - cardAlpha) * 36 * k
+    const size = fitFont(ctx, stop.name, DISPLAY, 128 * k, maxText, DISPLAY_WEIGHT)
+    card(1236 + rise / k, 1300 + (size + 44 * k + rise) / k + 64 + 40, cardAlpha)
     ctx.globalAlpha = cardAlpha
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
     ctx.font = `600 ${32 * k}px ${SANS}`
-    ctx.fillStyle = css(p.textMuted)
+    ctx.fillStyle = css(p.glassMuted)
     ctx.fillText(`Stop ${state.card.stop + 1} of ${film.stops.length}`, margin + 4 * k, 1290 * k + rise)
-    ctx.fillStyle = css(p.text)
-    const size = fitFont(ctx, stop.name, DISPLAY, 128 * k, maxText, DISPLAY_WEIGHT)
+    ctx.fillStyle = css(p.glassText)
+    ctx.font = `${DISPLAY_WEIGHT} ${size}px ${DISPLAY}`
     ctx.fillText(stop.name, margin, 1300 * k + size + rise)
     const rowY = 1300 * k + size + 44 * k + rise
     let x = margin
     if (stop.date) x += pill(ctx, stop.date, margin, rowY, k, p) + 22 * k
-    ctx.font = `450 ${38 * k}px ${SANS}`
-    ctx.fillStyle = css(p.textMuted)
+    ctx.font = `500 ${38 * k}px ${SANS}`
+    ctx.fillStyle = css(p.glassMuted)
     ctx.textBaseline = 'middle'
     ctx.fillText(stop.country, x, rowY + 34 * k)
     ctx.globalAlpha = 1
@@ -290,7 +336,9 @@ export function drawOverlay(
     const lines = wrap(ctx, film.title, maxText).slice(0, 2)
     // Place names stay out of the title at the top and the mileage block at the bottom.
     const labelTop = (360 + 90 * (lines.length - 1) + 70) * k
-    const labelBottom = film.totalMiles > 0 ? 1205 * k : 1560 * k
+    const labelBottom = film.totalMiles > 0 ? 1170 * k : 1540 * k
+    card(246, film.dateRange ? 362 + lines.length * 90 : 314 + lines.length * 90, state.outroAlpha)
+    card(film.totalMiles > 0 ? 1200 : 1570, 1668, state.outroAlpha)
     ctx.font = `600 ${38 * k}px ${SANS}`
     film.stops.forEach((stop, i) => {
       const pt = points[i]
@@ -315,7 +363,7 @@ export function drawOverlay(
 
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = css(p.text)
+    ctx.fillStyle = css(p.glassText)
     ctx.font = `${DISPLAY_WEIGHT} ${86 * k}px ${DISPLAY}`
     let y = 360 * k
     for (const line of lines) {
@@ -324,7 +372,7 @@ export function drawOverlay(
     }
     if (film.dateRange) {
       ctx.font = `450 ${38 * k}px ${SANS}`
-      ctx.fillStyle = css(p.textMuted)
+      ctx.fillStyle = css(p.glassMuted)
       ctx.fillText(film.dateRange, w / 2, y - 38 * k)
     }
 
@@ -332,10 +380,10 @@ export function drawOverlay(
     const grow = easeOutCubic(state.outroAlpha)
     // A single stop has no journey, so there are no miles to show.
     if (film.totalMiles > 0) {
-    ctx.fillStyle = css(p.textMuted)
+    ctx.fillStyle = css(p.glassMuted)
     ctx.font = `600 ${32 * k}px ${SANS}`
     ctx.fillText('Miles travelled', w / 2, 1262 * k)
-    ctx.fillStyle = css(p.text)
+    ctx.fillStyle = css(p.glassText)
     steadyNumber(ctx, formatCount(film.totalMiles * grow), w / 2, 1440 * k, 184 * k, 'center')
 
       const barWidth = maxText - 96 * k
@@ -346,7 +394,7 @@ export function drawOverlay(
       film.milesByMode.forEach((m, i) => {
         const full = (m.miles / film.totalMiles) * (barWidth - gap * (film.milesByMode.length - 1))
         const width = Math.max(barHeight, full) * grow
-        ctx.fillStyle = css(p.text, MODE_SHADE[i])
+        ctx.fillStyle = css(p.glassText, MODE_SHADE[i])
         ctx.beginPath()
         ctx.roundRect(x, 1486 * k, width, barHeight, barHeight / 2)
         ctx.fill()
@@ -366,11 +414,11 @@ export function drawOverlay(
       ctx.textAlign = 'left'
       ctx.textBaseline = 'middle'
       items.forEach((text, i) => {
-        ctx.fillStyle = css(p.text, MODE_SHADE[i])
+        ctx.fillStyle = css(p.glassText, MODE_SHADE[i])
         ctx.beginPath()
         ctx.arc(lx + dot / 2, 1556 * k, dot / 2, 0, Math.PI * 2)
         ctx.fill()
-        ctx.fillStyle = css(p.textMuted)
+        ctx.fillStyle = css(p.glassMuted)
         ctx.fillText(text, lx + dot + 12 * k, 1558 * k)
         lx += widths[i] + spacing
       })
@@ -379,7 +427,7 @@ export function drawOverlay(
     ctx.globalAlpha = state.outroAlpha * smoothstep(0.7, 1, state.outroAlpha)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = css(p.textMuted)
+    ctx.fillStyle = css(p.glassMuted)
     ctx.font = `600 ${32 * k}px ${SANS}`
     ctx.fillText(film.stats.map((st) => `${st.value} ${st.label}`).join(', '), w / 2, 1626 * k)
     ctx.globalAlpha = 1

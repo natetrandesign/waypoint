@@ -32,6 +32,15 @@ export function App() {
   const narrow = useSyncExternalStore(subscribeNarrow, () => narrowQuery.matches)
   const [view, setView] = useState<View>('trip')
 
+  // On a phone the itinerary slides up over the map. Once it reaches the floating pills they get a solid bar.
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setStuck(window.scrollY > window.innerHeight * 0.44 - 64)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
   useEffect(() => saveTrip(trip), [trip])
   useEffect(() => saveExportSettings(exportSettings), [exportSettings])
 
@@ -56,7 +65,7 @@ export function App() {
   const canExport = useMemo(() => !!film && film.stops.length >= 2, [film])
 
   return (
-    <div className="app">
+    <div className="app" data-stuck={narrow && view === 'trip' && stuck}>
       <header className="topbar">
         <div className="wordmark">
           <span className="wordmark-name">Waypoint</span>
@@ -89,7 +98,7 @@ export function App() {
             </p>
           ) : (
             <Preview film={film} palette={palette} streakStrength={tuning.streaks} stopCount={film ? film.stops.length : trip.stops.length} pace={exportSettings.pace}
-              onPace={(pace) => setExportSettings((s) => ({ ...s, pace }))} visible={!narrow || view === 'video'} />
+              onPace={(pace) => setExportSettings((s) => ({ ...s, pace }))} visible={!narrow || view === 'video'} backdrop={narrow && view === 'trip'} />
           )}
         </section>
         {showTune && (

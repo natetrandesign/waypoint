@@ -252,6 +252,19 @@ export function Editor({ trip, dispatch }: Props) {
 
   return (
     <section className="editor" aria-label="Itinerary">
+      {trip.stops.length > 0 && (
+        <div className="field field-title">
+          <label htmlFor={titleId}>Trip title</label>
+          <input
+            id={titleId}
+            type="text"
+            value={trip.title}
+            placeholder={autoTitle(trip.stops)}
+            maxLength={48}
+            onChange={(e) => dispatch({ type: 'setTitle', title: e.target.value })}
+          />
+        </div>
+      )}
       <PlaceSearch dispatch={dispatch} autoFocus={trip.stops.length === 0} count={trip.stops.length} />
 
       {trip.stops.length === 0 ? (
@@ -264,17 +277,6 @@ export function Editor({ trip, dispatch }: Props) {
         </div>
       ) : (
         <>
-          <div className="field field-title">
-            <label htmlFor={titleId}>Trip title</label>
-            <input
-              id={titleId}
-              type="text"
-              value={trip.title}
-              placeholder={autoTitle(trip.stops)}
-              maxLength={48}
-              onChange={(e) => dispatch({ type: 'setTitle', title: e.target.value })}
-            />
-          </div>
           {conflict >= 0 && (
             <div className="notice notice-warn" role="status">
               <p>

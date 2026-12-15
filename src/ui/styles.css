@@ -1,7 +1,7 @@
 /*
-  Tokens. One hue family carries every style: a navy close to black (hue 255) is the primary, neutrals are
-  tinted toward it or toward paper, and a pale yellow (hue 98, near the opposite side of the wheel) is the
-  only accent. Sea and leaf sit between the two at low chroma, so nothing fights the map in the preview.
+  Tokens. A navy close to black (hue 255) is the primary and neutrals are tinted toward it or toward paper.
+  Lime is the one accent: it marks the chosen thing and the route, the same lime the film draws the route in.
+  Surfaces over the map are frosted glass, so the land shows through and stays the loudest colour on screen.
 */
 :root {
   color-scheme: light;
@@ -27,19 +27,30 @@
   --error-ink: oklch(0.45 0.14 28);
   --error-soft: oklch(0.945 0.03 28);
 
+  /* Space behind the globe, the route lime, and a leaf green deep enough for thin lines on a pale surface. */
+  --space: oklch(0.12 0.028 262);
+  --lime: oklch(0.93 0.2 121);
+  --lime-hover: oklch(0.89 0.2 121);
+  --leaf-deep: oklch(0.56 0.15 143);
+  --glass: oklch(0.975 0.01 90 / 0.74);
+  --glass-solid: oklch(0.975 0.01 90);
+  --glass-edge: inset 0 0 0 1px oklch(1 0 0 / 0.55);
+  --glass-blur: blur(26px) saturate(1.5);
+  --float-shadow: 0 10px 30px oklch(0.12 0.028 262 / 0.22);
+
   --primary: var(--navy);
   --primary-hover: oklch(0.3 0.05 255);
   --on-primary: oklch(0.985 0.008 90);
   --stage-bg: var(--sea-soft);
-  --backdrop: oklch(0.21 0.04 255 / 0.5);
+  --backdrop: oklch(0.12 0.028 262 / 0.4);
   --frame-shadow: 0 0 0 1px var(--hairline-strong);
   --dialog-shadow: 0 0 0 1px var(--hairline-strong), 0 24px 48px oklch(0.21 0.04 255 / 0.18);
 
-  /* Corners stay square-ish and small. Rules and space do the grouping, not boxes inside boxes. */
-  --r-panel: 8px;
-  --r-inner: 4px;
-  --r-pill: 6px;
-  --r-frame: 10px;
+  /* Controls are pills and panels are soft, like pebbles of glass lying on the map. */
+  --r-panel: 28px;
+  --r-inner: 14px;
+  --r-pill: 999px;
+  --r-frame: 28px;
 
   /*
     One spacing scale. Every padding, gap and margin in this file is one of these steps, so distances
@@ -76,7 +87,7 @@ body {
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
 }
-h2 { margin: 0; font-family: var(--display); font-weight: 650; font-size: 22px; line-height: 1.15; letter-spacing: -0.01em; }
+h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; }
 p { margin: 0; }
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -90,7 +101,7 @@ button, input, select { font: inherit; color: inherit; }
 .app { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: var(--s-3) var(--s-5); }
 .wordmark { display: flex; align-items: baseline; gap: var(--s-3); }
-.wordmark-name { font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1; letter-spacing: -0.01em; }
+.wordmark-name { font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1; letter-spacing: -0.02em; }
 .wordmark-note { color: var(--ink-muted); font-size: 14px; }
 .workspace { display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); gap: var(--s-5); padding: 0 var(--s-5) var(--s-5); min-height: 0; }
 
@@ -110,8 +121,10 @@ button, input, select { font: inherit; color: inherit; }
 .button-quiet { background: transparent; color: var(--ink-muted); height: var(--control-small); padding: 0 var(--s-2); font-size: 14px; }
 .button-quiet:hover { color: var(--error-ink); background: var(--error-soft); }
 .button-small { height: var(--control-small); padding: 0 var(--s-3); font-size: 14px; }
-.button-round { width: var(--control); padding: 0; background: var(--primary); color: var(--on-primary); flex: none; }
-.button-round.button-soft { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.button-round { width: var(--control); padding: 0; background: var(--lime); color: var(--navy); flex: none; }
+.button-round:hover:not(:disabled) { background: var(--lime-hover); }
+.button-round.button-soft { background: oklch(1 0 0 / 0.12); color: inherit; box-shadow: none; }
+.button-round.button-soft:hover:not(:disabled) { background: oklch(1 0 0 / 0.2); }
 .icon-button {
   display: grid; place-items: center; width: var(--control-small); height: var(--control-small); flex: none; border: 0; border-radius: var(--r-pill);
   background: transparent; color: var(--ink-faint); cursor: pointer; transition: background-color 160ms var(--ease), color 160ms var(--ease);
@@ -125,10 +138,10 @@ button, input, select { font: inherit; color: inherit; }
 .field input[type='text'], .field select {
   height: var(--control); padding: 0 var(--s-3); border: 0; border-radius: var(--r-inner); background: var(--field);
 }
-/* The title is written straight onto the page, with a rule under it. */
+/* The title is the heading of the screen: big, heavy and written straight onto the surface. */
 .field-title input[type='text'] {
-  height: var(--control); padding: 0; border-radius: 0; background: transparent; box-shadow: inset 0 -1px 0 var(--hairline-strong);
-  font-family: var(--display); font-weight: 650; font-size: 22px; letter-spacing: -0.01em;
+  height: 48px; padding: 0; border-radius: 0; background: transparent; text-overflow: ellipsis;
+  font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1.05; letter-spacing: -0.02em;
 }
 .field-title input[type='text']:focus-visible { outline: none; box-shadow: inset 0 -2px 0 var(--ink); }
 input::placeholder { color: var(--ink-faint); }
@@ -152,18 +165,18 @@ input::placeholder { color: var(--ink-faint); }
   background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .stop-place { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.stop-name { font-family: var(--display); font-weight: 650; font-size: 18px; line-height: 1.2; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stop-name { font-family: var(--display); font-weight: 750; font-size: 20px; line-height: 1.2; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stop-country { font-size: 13px; color: var(--ink-muted); }
 .stop-date { display: flex; align-items: center; gap: var(--s-2); flex: none; }
 .stop-date label { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
 .stop-date input {
   height: var(--control-small); width: 132px; padding: 0 var(--s-2); border: 0; border-radius: var(--r-inner);
-  background: transparent; box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 14px; font-variant-numeric: tabular-nums;
+  background: oklch(1 0 0 / 0.5); box-shadow: inset 0 0 0 1px var(--hairline); font-size: 14px; font-variant-numeric: tabular-nums;
 }
 
 /* The route line runs under the centre of the grip. The mode picker starts where the stop number starts. */
 .leg { display: flex; gap: 0; padding-left: calc(var(--grip) / 2 - 1px); }
-.leg-line { width: 2px; flex: none; background: repeating-linear-gradient(var(--hairline-strong) 0 4px, transparent 4px 8px); }
+.leg-line { width: 2px; flex: none; border-radius: 1px; background: var(--leaf-deep); }
 .leg-body { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); flex: 1; min-width: 0; padding: var(--s-1) 0 var(--s-1) calc(var(--grip) / 2 + var(--s-2) - 1px); }
 .leg-distance { font-size: 13px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .leg-warning { flex-basis: 100%; font-size: 13px; color: var(--warn-ink); }
@@ -173,22 +186,23 @@ input::placeholder { color: var(--ink-faint); }
 .segment input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .segment > span {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1); height: var(--control-small); padding: 0 var(--s-3);
-  border-radius: var(--r-inner); font-size: 14px; font-weight: 600; color: var(--ink-muted);
+  border-radius: var(--r-pill); font-size: 14px; font-weight: 600; color: var(--ink-muted);
   transition: background-color 180ms var(--ease), color 180ms var(--ease);
 }
 .segment:hover > span { color: var(--ink); }
 .segment input:checked + span { background: var(--primary); color: var(--on-primary); }
 .segment input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
-/* Transport modes are pictures only, with no tray behind them: the filled one is the choice. */
+/* Transport modes are pictures only, with no tray behind them: the lime one is the choice. */
 .segmented-icons { background: transparent; padding: 0; gap: var(--s-1); }
-.segmented-icons .segment > span { width: var(--control); padding: 0; }
+.segmented-icons .segment > span { width: var(--control); padding: 0; border-radius: var(--r-pill); background: oklch(1 0 0 / 0.45); }
+.segmented-icons .segment input:checked + span { background: var(--lime); color: var(--navy); }
 
 /* Adding the next stop is the main job, so the field stays in reach while the list scrolls under it. */
 .search { position: sticky; top: 0; z-index: 2; padding: var(--s-1) 0 var(--s-2); background: var(--canvas); }
 .search-added { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
 .search-field {
   display: flex; align-items: center; gap: var(--s-2); height: var(--control); padding: 0 var(--s-3);
-  border-radius: var(--r-inner); background: var(--field); color: var(--ink-muted);
+  border-radius: var(--r-pill); background: oklch(1 0 0 / 0.7); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink-muted);
 }
 .search-field:focus-within { box-shadow: inset 0 0 0 2px var(--ink); }
 .search-field input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--ink); outline: none; }
@@ -208,13 +222,17 @@ input::placeholder { color: var(--ink-faint); }
 .notice-warn { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); background: var(--highlight); color: var(--warn-ink); }
 .notice-error { background: var(--error-soft); color: var(--error-ink); }
 
-/* Preview */
-.stagepane { display: grid; place-items: center; min-height: 0; padding: var(--s-4); border-radius: var(--r-panel); background: var(--stage-bg); }
-.preview { display: flex; flex-direction: column; align-items: center; gap: var(--s-3); width: 100%; min-width: 0; height: 100%; min-height: 0; }
+/* Preview. The film plays on the dark of space, so its controls are light and the play button is lime. */
+.stagepane { display: grid; place-items: center; min-height: 0; padding: var(--s-4); border-radius: var(--r-panel); background: var(--space); }
+.preview {
+  display: flex; flex-direction: column; align-items: center; gap: var(--s-3); width: 100%; min-width: 0; height: 100%; min-height: 0;
+  color: var(--on-primary); --ink-muted: oklch(0.82 0.025 250);
+}
+.preview :focus-visible { outline-color: var(--lime); }
 .preview-frame {
   position: relative; flex: 1; min-height: 0; aspect-ratio: 9 / 16; max-height: 780px; overflow: hidden;
-  border-radius: var(--r-frame); background: var(--navy);
-  box-shadow: var(--frame-shadow);
+  border-radius: var(--r-frame); background: var(--space);
+  box-shadow: 0 0 0 1px oklch(1 0 0 / 0.16);
 }
 .preview-canvas { display: block; width: 100%; height: 100%; }
 .preview-loading, .preview-hint {
@@ -226,9 +244,10 @@ input::placeholder { color: var(--ink-faint); }
 .preview-hint { bottom: 0; padding: var(--s-4) var(--s-5); background: var(--navy); }
 .transport { display: flex; align-items: center; gap: var(--s-2); width: min(100%, 420px); }
 .scrubber { flex: 1; min-width: 60px; margin: 0; accent-color: var(--primary); }
+.preview .scrubber { accent-color: var(--lime); }
 .clip { display: flex; flex-direction: column; gap: var(--s-1); width: min(100%, 420px); }
 .clip-head { display: flex; align-items: baseline; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
-.clip-value { color: var(--ink); font-variant-numeric: tabular-nums; }
+.clip-value { color: inherit; font-variant-numeric: tabular-nums; }
 .clip-note { font-size: 13px; color: var(--ink-muted); }
 .clip .scrubber { width: 100%; }
 .timecode { font-size: 13px; color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -236,8 +255,10 @@ input::placeholder { color: var(--ink-faint); }
 /* Export dialog */
 .dialog {
   width: min(400px, calc(100vw - 32px)); padding: var(--s-5); border: 0; border-radius: var(--r-panel);
-  background: var(--surface); color: var(--ink);
-  box-shadow: var(--dialog-shadow);
+  /* Mostly solid: the settings must read cleanly whatever frame of the film is behind them. */
+  background: oklch(0.975 0.01 90 / 0.92); color: var(--ink);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--float-shadow);
 }
 .dialog::backdrop { background: var(--backdrop); }
 .dialog[open] { display: flex; flex-direction: column; gap: var(--s-4); animation: rise 260ms var(--ease); }
@@ -279,43 +300,90 @@ fieldset.setting > .setting-label { margin-bottom: var(--s-1); }
 .tune input[type='range'] { accent-color: var(--primary); }
 .tune-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 
-/* The phone is the first screen this is used on. Trip and video each take the whole screen. */
+/*
+  The phone is the first screen this is used on. The map is the page: it fills the screen behind everything.
+  On Trip the itinerary is a sheet of frosted glass that slides up over it. On Video the film takes the screen.
+  The wordmark, Export and the two tabs float over both as pills.
+*/
 .viewtabs { display: none; }
 @media (max-width: 900px) {
-  :root { --topbar: 96px; }
+  :root { --topbar: 60px; --tabbar: 76px; }
+  body { background: var(--space); }
   .app { height: auto; min-height: 100dvh; display: block; }
   .topbar {
-    position: sticky; top: 0; z-index: 3; flex-wrap: wrap; gap: 0 var(--s-4); background: var(--canvas);
+    position: fixed; top: 0; left: 0; right: 0; z-index: 4; pointer-events: none;
     height: calc(var(--topbar) + env(safe-area-inset-top));
-    padding: calc(var(--s-2) + env(safe-area-inset-top)) max(var(--s-4), env(safe-area-inset-right)) 0 max(var(--s-4), env(safe-area-inset-left));
-    box-shadow: inset 0 -1px 0 var(--hairline);
+    padding: calc(var(--s-2) + env(safe-area-inset-top)) max(var(--s-4), env(safe-area-inset-right)) var(--s-2) max(var(--s-4), env(safe-area-inset-left));
   }
+  .topbar > * { pointer-events: auto; }
+  .wordmark, .viewtabs {
+    background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-edge), var(--float-shadow);
+  }
+  .wordmark { align-items: center; height: var(--control); padding: 0 var(--s-4); border-radius: var(--r-pill); }
+  .wordmark-name { font-size: 20px; }
+  .topbar .button-primary { box-shadow: var(--float-shadow); }
   .wordmark-note, .wide-only { display: none; }
-  /* Two words with a rule under the current one. No tray, no filled tab. */
-  .viewtabs { display: flex; flex-basis: 100%; gap: var(--s-5); }
+  /* A tray of two pills at the thumb. The dark one is where you are. */
+  .viewtabs {
+    position: fixed; z-index: 4; left: 50%; bottom: calc(var(--s-4) + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: flex; gap: var(--s-1); padding: var(--s-1); border-radius: var(--r-pill);
+  }
   .viewtab {
-    height: var(--control); padding: 0; border: 0; background: transparent; box-shadow: inset 0 -2px 0 transparent;
-    font-size: 15px; font-weight: 600; color: var(--ink-muted); cursor: pointer;
-    transition: box-shadow 180ms var(--ease), color 180ms var(--ease);
+    height: var(--control); min-width: 96px; padding: 0 var(--s-5); border: 0; border-radius: var(--r-pill); background: transparent;
+    font-size: 16px; font-weight: 600; color: var(--ink-muted); cursor: pointer;
+    transition: background-color 220ms var(--ease), color 220ms var(--ease);
   }
-  .viewtab[aria-pressed='true'] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--s-2) max(var(--s-4), env(safe-area-inset-right)) calc(var(--s-5) + env(safe-area-inset-bottom)) max(var(--s-4), env(safe-area-inset-left));
+  .viewtab[aria-pressed='true'] { color: var(--on-primary); background: var(--primary); }
+
+  .workspace { display: block; padding: 0; }
+  .stagepane { position: fixed; inset: 0; z-index: 0; display: block; padding: 0; border-radius: 0; }
+
+  /* Trip: the finished route fills the screen and the sheet rides over its lower part. */
+  .workspace[data-view='trip'] .preview-frame { position: absolute; inset: 0; max-height: none; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+  /* Lifted, so the route sits in the open part of the screen above the sheet. */
+  .workspace[data-view='trip'] .preview-canvas { object-fit: cover; transform: translateY(-9dvh); }
+  .workspace[data-view='trip'] :is(.transport, .clip, .preview-hint) { display: none; }
+  .workspace[data-view='video'] .editor { display: none; }
+  .editor {
+    position: relative; z-index: 1; overflow: visible; gap: var(--s-4);
+    margin-top: 44dvh; min-height: 100dvh;
+    padding: var(--s-5) max(var(--s-4), env(safe-area-inset-right)) calc(var(--tabbar) + var(--s-5) + env(safe-area-inset-bottom)) max(var(--s-4), env(safe-area-inset-left));
+    border-radius: var(--r-panel) var(--r-panel) 0 0;
+    background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.7), 0 -10px 30px oklch(0.12 0.028 262 / 0.18);
   }
-  .workspace[data-view='trip'] .stagepane, .workspace[data-view='video'] .editor { display: none; }
-  .stagepane { padding: 0; background: transparent; }
-  .preview { height: auto; }
-  /* 168 px is everything else on the screen: paddings 8 and 24, two 12 gaps, the 44 play row, the 68 clip block. */
-  .preview-frame { flex: none; height: calc(100dvh - var(--topbar) - 168px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height: 300px; }
-  .editor { overflow: visible; padding: 0; }
-  .search { top: calc(var(--topbar) + env(safe-area-inset-top)); }
+  /* The search bar stays under the floating pills while the list runs beneath it. */
+  .search {
+    top: calc(var(--topbar) + env(safe-area-inset-top)); margin: 0 calc(-1 * var(--s-2)); padding: var(--s-2);
+    border-radius: var(--r-panel); background: transparent;
+  }
+  .search-field { background: var(--glass-solid); box-shadow: inset 0 0 0 1px var(--hairline), 0 4px 14px oklch(0.12 0.028 262 / 0.1); }
+  /* Once the sheet has slid up to the pills, they and the search bar share one pale bar and the list runs under it. */
+  .topbar { transition: background-color 200ms var(--ease); }
+  .app[data-stuck='true'] .topbar { background: var(--glass-solid); }
+  .app[data-stuck='true'] :is(.wordmark, .topbar .button-primary) { box-shadow: var(--glass-edge); }
+  .app[data-stuck='true'] .search {
+    margin: 0 calc(-1 * var(--s-4)); padding: var(--s-2) var(--s-4) var(--s-3); border-radius: 0 0 var(--r-inner) var(--r-inner);
+    background: var(--glass-solid); box-shadow: 0 10px 20px oklch(0.12 0.028 262 / 0.1);
+  }
+
+  /* Video: the frame takes all the height the two control rows and the pills leave it. */
+  .workspace[data-view='video'] .stagepane {
+    padding: calc(var(--topbar) + env(safe-area-inset-top)) max(var(--s-4), env(safe-area-inset-right)) calc(var(--tabbar) + env(safe-area-inset-bottom)) max(var(--s-4), env(safe-area-inset-left));
+  }
+  .preview { gap: var(--s-2); }
+  .clip { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); }
+  .clip-head { flex: none; gap: var(--s-2); font-size: 13px; }
+  .clip .scrubber { flex: 1; width: auto; }
+  .clip-note { flex-basis: 100%; }
+
   /* Name on the first line, date on the second, both starting at the same edge. */
   .stop { flex-wrap: wrap; gap: 0 var(--s-2); }
   .stop-date { order: 3; flex: 1 1 100%; min-width: 0; padding: 0 0 0 calc(var(--grip) + var(--badge) + var(--s-2) + var(--s-2)); }
   .stop-date input { flex: 1; width: auto; min-width: 0; max-width: 180px; }
-  .tune { width: auto; }
-  .dialog { max-height: calc(100dvh - 32px); overflow-y: auto; padding: var(--s-4); }
+  .tune { position: relative; z-index: 1; width: auto; }
+  .dialog { max-height: calc(100dvh - 32px); overflow-y: auto; padding: var(--s-5) var(--s-4) var(--s-4); }
   .dialog-actions .button { flex: 1; }
 }
 
