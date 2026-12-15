@@ -79,6 +79,29 @@ const GLOW_FRAGMENT = /* glsl */ `
   }
 `
 
+const OCEAN_VERTEX = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = position;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`
+// Open water lit like the real thing: a little darker away from the sun, with a soft glint where the
+// sun bounces toward the camera. The colour itself stays the pastel sea from the palette.
+const OCEAN_FRAGMENT = /* glsl */ `
+  uniform vec3 color;
+  uniform vec3 sunDir;
+  varying vec3 vDir;
+  void main() {
+    vec3 n = normalize(vDir);
+    vec3 v = normalize(cameraPosition - vDir);
+    float shade = mix(0.88, 1.03, smoothstep(-0.25, 0.9, dot(n, sunDir)));
+    float glint = pow(max(dot(n, normalize(sunDir + v)), 0.0), 70.0) * 0.2;
+    gl_FragColor = vec4(color * shade + glint, 1.0);
+    #include <colorspace_fragment>
+  }
+`
+
 const TRAIL_VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -124,7 +147,7 @@ export class Stage {
   private readonly renderer: WebGLRenderer
   private readonly scene = new Scene()
   private readonly camera = new PerspectiveCamera(40, 9 / 16, 0.01, 10)
-  private readonly ocean: Mesh<SphereGeometry, MeshBasicMaterial>
+  private readonly ocean: Mesh<SphereGeometry, ShaderMaterial>
   private readonly land: Mesh
   private readonly landMaterial = new LandMaterial()
   private readonly lakeMaterial = new MeshBasicMaterial()
@@ -190,7 +213,14 @@ export class Stage {
     this.camera.aspect = width / height
 
     const geo = buildGlobeGeometry()
-    this.ocean = new Mesh(new SphereGeometry(1, 256, 128), new MeshBasicMaterial())
+    this.ocean = new Mesh(
+      new SphereGeometry(1, 256, 128),
+      new ShaderMaterial({
+        vertexShader: OCEAN_VERTEX,
+        fragmentShader: OCEAN_FRAGMENT,
+        uniforms: { color: { value: toColor(palette.ocean) }, sunDir: { value: new Vector3(0, 1, 0) } },
+      }),
+    )
     this.land = new Mesh(geo.land, this.landMaterial)
     this.borders = new LineSegments(geo.borders as never, new LineBasicMaterial({ transparent: true, opacity: 0.34 }))
     this.coast = new LineSegments(geo.coast as never, new LineBasicMaterial({ transparent: true, opacity: 0.95 }))
@@ -199,7 +229,7 @@ export class Stage {
       new ShaderMaterial({
         vertexShader: HAZE_VERTEX,
         fragmentShader: HAZE_FRAGMENT,
-        uniforms: { color: { value: toColor(palette.haze) }, strength: { value: 0.85 } },
+        uniforms: { color: { value: toColor(palette.atmosphere) }, strength: { value: 0.85 } },
         transparent: true,
         depthWrite: false,
       }),
@@ -209,7 +239,7 @@ export class Stage {
       new ShaderMaterial({
         vertexShader: HAZE_VERTEX,
         fragmentShader: GLOW_FRAGMENT,
-        uniforms: { color: { value: toColor(palette.haze) }, strength: { value: 0.7 } },
+        uniforms: { color: { value: toColor(palette.atmosphere) }, strength: { value: 0.7 } },
         transparent: true,
         depthWrite: false,
         side: BackSide,
@@ -340,7 +370,7 @@ export class Stage {
 
   setPalette(p: Palette): void {
     this.palette = p
-    this.ocean.material.color.copy(toColor(p.ocean))
+    this.ocean.material.uniforms.color.value = toColor(p.ocean)
     colorizeLand(this.land.geometry, p)
     this.borders.material.color.copy(toColor(p.ink))
     this.landMaterial.setPalette(p)
@@ -353,8 +383,8 @@ export class Stage {
     this.graticule.material.color.copy(toColor(p.border))
     this.cityDotMaterial.color.copy(toColor(p.border))
     this.coast.material.color.copy(toColor(p.border))
-    this.haze.material.uniforms.color.value = toColor(p.haze)
-    this.glow.material.uniforms.color.value = toColor(p.haze)
+    this.haze.material.uniforms.color.value = toColor(p.atmosphere)
+    this.glow.material.uniforms.color.value = toColor(p.atmosphere)
     this.lineMaterial.color.copy(toColor(p.accent))
     this.casingMaterial.color.copy(toColor(p.ink))
     this.pinRing.color.copy(toColor(p.ink))
@@ -448,7 +478,9 @@ export class Stage {
     const back = heading.clone().multiplyScalar(-Math.cos(pitch)).addScaledVector(up, Math.sin(pitch))
     this.camera.position.copy(anchor).addScaledVector(back, dist)
     // Look a little ahead of the vehicle so it sits in the lower third with the road in front of it.
-    const target = anchor.clone().addScaledVector(travel, dist * 0.2 * vehicleIn)
+    // On the closing shot, aim a little below the middle of the route. The route then sits in the upper
+    // part of the frame, clear of the mileage block.
+    const target = anchor.clone().addScaledVector(travel, dist * 0.2 * vehicleIn).addScaledVector(heading, -dist * 0.05 * state.outroAlpha)
     this.camera.up.copy(heading).multiplyScalar(Math.sin(pitch)).addScaledVector(up, Math.cos(pitch))
     this.camera.lookAt(target)
     this.camera.fov = state.cam.fov
@@ -465,6 +497,7 @@ export class Stage {
     const closeness = clamp((Math.log(1.5) - Math.log(dist)) / (Math.log(1.5) - Math.log(0.22)), 0, 1)
     const sunDir = this.sun.position.clone().sub(anchor).normalize()
     this.landMaterial.uniforms.sunDir.value.copy(sunDir)
+    this.ocean.material.uniforms.sunDir.value.copy(sunDir)
     this.landMaterial.uniforms.closeness.value = closeness
     this.stateMaterial.opacity = 0.2 * closeness
     this.riverMaterial.opacity = 0.95 * closeness
@@ -558,6 +591,7 @@ export class Stage {
     this.disposed = true
     this.setFilm(null)
     this.landMaterial.dispose()
+    this.ocean.material.dispose()
     this.trailMaterial.dispose()
     for (const g of Object.values(this.trails)) for (const m of g.children) (m as Mesh).geometry.dispose()
     this.lakeMaterial.dispose()

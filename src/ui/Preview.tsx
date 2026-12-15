@@ -1,14 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Pause, Play, RotateCcw } from 'lucide-react'
 import type { Film } from '../scene/film'
-import { SANS, SERIF } from '../scene/overlay'
+import { DISPLAY, DISPLAY_WEIGHT, SANS } from '../scene/overlay'
 import type { Palette } from '../scene/palette'
 import { Stage } from '../scene/stage'
 import { sampleTimeline } from '../scene/timeline'
 import { PACE_MAX, PACE_MIN, PACE_STEP } from '../export/settings'
 
-const PREVIEW_WIDTH = 720
-const PREVIEW_HEIGHT = 1280
+// The preview is shown small, so it draws 36 percent fewer pixels than 720 by 1280. The export is not affected.
+const PREVIEW_WIDTH = 576
+const PREVIEW_HEIGHT = 1024
 
 interface Props {
   film: Film | null
@@ -52,7 +53,7 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
     const start = async () => {
       // Canvas text falls back to a system font unless the web fonts are loaded first.
       await Promise.all([
-        document.fonts.load(`400 40px ${SERIF}`),
+        document.fonts.load(`${DISPLAY_WEIGHT} 40px ${DISPLAY}`),
         document.fonts.load(`450 40px ${SANS}`),
         document.fonts.load(`600 40px ${SANS}`),
       ])

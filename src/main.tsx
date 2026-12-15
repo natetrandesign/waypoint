@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource/instrument-serif/400.css'
-import '@fontsource-variable/hanken-grotesk'
+import '@fontsource-variable/national-park'
+import '@fontsource-variable/overpass'
 import './ui/styles.css'
 import { App } from './App'
 

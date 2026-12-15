@@ -198,7 +198,7 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
           </div>
 
           <p className="dialog-summary" aria-live="polite">
-            {formatClock(seconds)} · {size.width} by {size.height} · {settings.fps} fps · {format.label} · about {Math.round(megabytes)} MB
+            {formatClock(seconds)}, {size.width} by {size.height}, {settings.fps} fps, {format.label}, about {Math.round(megabytes)} MB
           </p>
           {supported === false && (
             <p className="notice notice-error" role="alert">

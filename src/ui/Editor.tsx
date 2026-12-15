@@ -57,14 +57,14 @@ function ModePicker({ stop, next, dispatch }: { stop: Stop; next: Stop; dispatch
     <div className="leg">
       <div className="leg-line" aria-hidden />
       <div className="leg-body">
-        <fieldset className="segmented">
+        <fieldset className="segmented segmented-icons">
           <legend className="visually-hidden">
             How you travelled from {stop.name} to {next.name}
           </legend>
           {MODES.map((mode) => {
             const Icon = MODE_ICON[mode]
             return (
-              <label key={mode} className="segment">
+              <label key={mode} className="segment" title={MODE_LABEL[mode]}>
                 <input
                   type="radio"
                   name={name}
@@ -72,9 +72,10 @@ function ModePicker({ stop, next, dispatch }: { stop: Stop; next: Stop; dispatch
                   checked={stop.modeToNext === mode}
                   onChange={() => dispatch({ type: 'setMode', id: stop.id, mode })}
                 />
+                {/* Picture only. The name stays for screen readers, and the label's title shows it on hover. */}
                 <span>
-                  <Icon size={16} strokeWidth={2} aria-hidden />
-                  {MODE_LABEL[mode]}
+                  <Icon size={20} strokeWidth={1.75} aria-hidden />
+                  <span className="visually-hidden">{MODE_LABEL[mode]}</span>
                 </span>
               </label>
             )
@@ -149,7 +150,9 @@ function PlaceSearch({ dispatch, autoFocus, count }: { dispatch: Dispatch<TripAc
 
   return (
     <div className="search">
-      <label htmlFor={inputId}>Add a stop</label>
+      <label htmlFor={inputId} className="visually-hidden">
+        Add a stop
+      </label>
       <div className="search-field">
         <Search size={18} strokeWidth={2} aria-hidden />
         <input
@@ -163,7 +166,7 @@ function PlaceSearch({ dispatch, autoFocus, count }: { dispatch: Dispatch<TripAc
           aria-activedescendant={open && results[active] ? `${listId}-${active}` : undefined}
           autoComplete="off"
           autoFocus={autoFocus}
-          placeholder="City name"
+          placeholder="Add a stop: city name"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {

@@ -9,7 +9,7 @@ Live: https://waypoint-topaz-iota.vercel.app
 ## What it does
 
 - **Phone first.** On a phone the trip and the video each take the whole screen, switched by two tabs. The add-a-stop field stays in reach while the list scrolls. Touch targets are 44 px or more.
-- **Look.** Printed-map feel: warm paper, a navy close to black as the primary, one pale yellow accent, small corners, rules instead of shadows, no gradients.
+- **Look.** Printed-map feel: warm paper, a navy close to black as the primary, one pale yellow accent, small corners, rules instead of shadows, one spacing scale. In the film the globe hangs in a near-black sky with stars, and words sit on dark bands in the same colour.
 - **Stops and dates.** Search 24,000 cities, add them in order, give each an arrival date. Drag to reorder, or sort by date in one click. Search forgives one or two slips in spelling and knows common short names (NYC, München). Same-named US cities show their state.
 - **Mode per leg.** Plane, car, train or boat between each pair of stops. The first guess flies long hops and sea crossings, and keeps a road or rail trip on the ground for legs up to 1,600 km. A boat leg over land or a car leg over water gets a plain warning and still renders.
 - **Miles in the video.** The film counts the miles up leg by leg, then closes on the total with a split by mode. The editor only shows the distance of each leg.
@@ -90,6 +90,6 @@ python3 -I scripts/build_map_detail.py
 - Roads, lakes, rivers and state lines: Natural Earth (public domain).
 - Elevation and land cover: derived from NASA imagery. Check the licence notes in the two repos above before commercial use.
 - Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0) through [all-the-cities](https://github.com/zeke/all-the-cities).
-- Fonts: Instrument Serif and Hanken Grotesk (SIL Open Font License), self hosted through Fontsource.
+- Fonts: National Park and Overpass (SIL Open Font License), self hosted through Fontsource.
 - Video muxing: [Mediabunny](https://mediabunny.dev/).
 - Inspiration: [mult.dev](https://mult.dev/). No code or assets were taken from it.

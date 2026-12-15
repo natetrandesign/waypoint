@@ -48,7 +48,11 @@ export interface Palette {
   shade: Oklch
   /** Main roads. Paler than the land, never the accent. */
   road: Oklch
+  /** Warm light on sunlit slopes. */
   haze: Oklch
+  /** Thin blue rim of air at the edge of the globe, seen against space. */
+  atmosphere: Oklch
+  star: Oklch
   /** Route line, pins, streaks. The almost-white yellow. */
   accent: Oklch
   ink: Oklch
@@ -67,8 +71,9 @@ export const PALETTES: Record<string, Palette> = {
   daylight: {
     id: 'daylight',
     label: 'Daylight',
-    skyTop: [0.975, 0.03, 98],
-    skyBottom: [0.93, 0.04, 222],
+    // Space behind the globe: the interface navy taken almost to black, so the sea and land carry the colour.
+    skyTop: [0.12, 0.028, 262],
+    skyBottom: [0.18, 0.045, 255],
     ocean: [0.83, 0.065, 230],
     land: [0.875, 0.085, 152],
     landSpread: [0.03, 14],
@@ -81,13 +86,15 @@ export const PALETTES: Record<string, Palette> = {
     shade: [0.8, 0.06, 190],
     road: [0.99, 0.018, 95],
     haze: [0.975, 0.035, 98],
+    atmosphere: [0.86, 0.07, 232],
+    star: [0.97, 0.03, 98],
     accent: [0.975, 0.075, 100],
     ink: INK,
-    text: INK,
-    textMuted: [0.45, 0.04, 235],
-    scrim: [0.975, 0.03, 98],
-    pill: INK,
-    pillText: [0.975, 0.03, 98],
+    text: [0.97, 0.02, 98],
+    textMuted: [0.86, 0.03, 240],
+    scrim: [0.12, 0.028, 262],
+    pill: [0.93, 0.022, 240],
+    pillText: INK,
   },
   dusk: {
     id: 'dusk',
@@ -106,6 +113,8 @@ export const PALETTES: Record<string, Palette> = {
     shade: [0.8, 0.06, 190],
     road: [0.99, 0.018, 95],
     haze: [0.93, 0.06, 215],
+    atmosphere: [0.93, 0.06, 215],
+    star: [0.97, 0.03, 98],
     accent: [0.975, 0.085, 100],
     ink: INK,
     text: [0.975, 0.03, 98],
