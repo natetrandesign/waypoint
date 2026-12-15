@@ -173,7 +173,7 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
                 </label>
                 <span className="setting-value">
                   {formatClock(seconds)}
-                  <span className="setting-aside">{Math.abs(speed - 1) < 0.005 ? 'normal speed' : `${Number(speed.toFixed(2))}x speed`}</span>
+                  <span className="setting-aside">{Number(speed.toFixed(2))}x</span>
                 </span>
               </div>
               <input
@@ -198,7 +198,7 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
           </div>
 
           <p className="dialog-summary" aria-live="polite">
-            {formatClock(seconds)}, {size.width} by {size.height}, {settings.fps} fps, {format.label}, about {Math.round(megabytes)} MB
+            <span className="visually-hidden">Estimated file size: </span>About {Math.round(megabytes)} MB
           </p>
           {supported === false && (
             <p className="notice notice-error" role="alert">

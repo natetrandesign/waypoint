@@ -4,11 +4,15 @@ import '@fontsource-variable/national-park'
 import '@fontsource-variable/overpass'
 import './ui/styles.css'
 import { App } from './App'
+import { applyTypeTrial } from './ui/typeTrial'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html is missing the #root element')
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// A failed trial load is left to reject, so a bad ?type shows as an error and not as the wrong type.
+void applyTypeTrial().then(() => {
+  createRoot(root).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+})

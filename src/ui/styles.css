@@ -12,8 +12,9 @@
   --tint: oklch(0.945 0.013 90);
   --field: oklch(0.925 0.014 90);
   --ink: var(--navy);
-  --ink-muted: oklch(0.44 0.03 255);
-  --ink-faint: oklch(0.5 0.027 255);
+  /* Dark enough to hold 4.5 to 1 as small text, and 3 to 1 as icons, on glass lying over green land. */
+  --ink-muted: oklch(0.36 0.035 255);
+  --ink-faint: oklch(0.42 0.03 255);
   --hairline: oklch(0.21 0.04 255 / 0.14);
   --hairline-strong: oklch(0.21 0.04 255 / 0.3);
   --sea: oklch(0.85 0.045 240);
@@ -23,7 +24,7 @@
   --sun: oklch(0.95 0.09 98);
   --sun-deep: oklch(0.9 0.12 98);
   --highlight: oklch(0.95 0.07 98);
-  --warn-ink: oklch(0.4 0.075 75);
+  --warn-ink: oklch(0.36 0.075 75);
   --error-ink: oklch(0.45 0.14 28);
   --error-soft: oklch(0.945 0.03 28);
 
@@ -31,8 +32,8 @@
   --space: oklch(0.12 0.028 262);
   --lime: oklch(0.93 0.2 121);
   --lime-hover: oklch(0.89 0.2 121);
-  --leaf-deep: oklch(0.56 0.15 143);
-  --glass: oklch(0.975 0.01 90 / 0.74);
+  --leaf-deep: oklch(0.43 0.15 143);
+  --glass: oklch(0.975 0.01 90 / 0.54);
   --glass-solid: oklch(0.975 0.01 90);
   --glass-edge: inset 0 0 0 1px oklch(1 0 0 / 0.55);
   --glass-blur: blur(26px) saturate(1.5);
@@ -69,6 +70,8 @@
   --control-small: 32px;
   --grip: 28px;
   --badge: 24px;
+  /* The column the grip dots and the route line sit in. On touch the grip's target is wider than this and overhangs it. */
+  --rail: var(--grip);
 
   --display: 'National Park Variable', 'Avenir Next', 'Trebuchet MS', sans-serif;
   --sans: 'Overpass Variable', -apple-system, 'Helvetica Neue', Arial, sans-serif;
@@ -157,6 +160,7 @@ input::placeholder { color: var(--ink-faint); }
 .grip {
   display: grid; place-items: center; width: var(--grip); height: var(--control-small); flex: none; border: 0; border-radius: var(--r-inner);
   background: transparent; color: var(--ink-faint); cursor: grab; touch-action: none;
+  margin: 0 calc((var(--rail) - var(--grip)) / 2);
 }
 .grip:hover { color: var(--ink); }
 .grip:active { cursor: grabbing; }
@@ -174,11 +178,15 @@ input::placeholder { color: var(--ink-faint); }
   background: oklch(1 0 0 / 0.5); box-shadow: inset 0 0 0 1px var(--hairline); font-size: 14px; font-variant-numeric: tabular-nums;
 }
 
-/* The route line runs under the centre of the grip. The mode picker starts where the stop number starts. */
-.leg { display: flex; gap: 0; padding-left: calc(var(--grip) / 2 - 1px); }
+/*
+  The route line runs under the centre of the grip. The mode picker starts where the stop number starts.
+  Open space above and below the picker (more above, since the next stop's name sits low in its row) sets it between its two stops, so it reads as the way from one
+  to the next and not as a setting of the stop above it. Distances line up down the right margin.
+*/
+.leg { display: flex; gap: 0; padding-left: calc(var(--rail) / 2 - 1px); }
 .leg-line { width: 2px; flex: none; border-radius: 1px; background: var(--leaf-deep); }
-.leg-body { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); flex: 1; min-width: 0; padding: var(--s-1) 0 var(--s-1) calc(var(--grip) / 2 + var(--s-2) - 1px); }
-.leg-distance { font-size: 13px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.leg-body { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); flex: 1; min-width: 0; padding: var(--s-5) 0 var(--s-4) calc(var(--rail) / 2 + var(--s-2) - 1px); }
+.leg-distance { margin-left: auto; font-size: 13px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .leg-warning { flex-basis: 100%; font-size: 13px; color: var(--warn-ink); }
 
 .segmented { display: inline-flex; gap: var(--s-0); margin: 0; padding: var(--s-0); border: 0; border-radius: var(--r-pill); background: var(--field); min-width: 0; }
@@ -256,7 +264,7 @@ input::placeholder { color: var(--ink-faint); }
 .dialog {
   width: min(400px, calc(100vw - 32px)); padding: var(--s-5); border: 0; border-radius: var(--r-panel);
   /* Mostly solid: the settings must read cleanly whatever frame of the film is behind them. */
-  background: oklch(0.975 0.01 90 / 0.92); color: var(--ink);
+  background: oklch(0.975 0.01 90 / 0.84); color: var(--ink);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-edge), var(--float-shadow);
 }
@@ -288,7 +296,8 @@ fieldset.setting > .setting-label { margin-bottom: var(--s-1); }
 .segment.is-disabled > span { opacity: 0.4; }
 .segment.is-disabled:hover > span { color: var(--ink-muted); }
 .segment.is-disabled input { cursor: not-allowed; }
-.dialog-summary { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; margin: 0; }
+/* The one figure that decides whether the file can be sent: set as a heading, centred over the buttons. */
+.dialog-summary { margin: 0; text-align: center; font-family: var(--display); font-weight: 750; font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 
 /* Tuning tool */
 @media (min-width: 901px) { .workspace:has(.tune) { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr) auto; } }
@@ -307,13 +316,30 @@ fieldset.setting > .setting-label { margin-bottom: var(--s-1); }
 */
 .viewtabs { display: none; }
 @media (max-width: 900px) {
-  :root { --topbar: 60px; --tabbar: 76px; }
+  :root {
+    --topbar: 60px; --tabbar: 76px;
+    /* One left and right margin for every screen. Pills, sheet, film and its controls all start and end on it. */
+    --margin: var(--s-5);
+    /* The grip dots and the bin each sit centred in a column this wide, on the left and right margins. Their 44 px targets overhang it. */
+    --rail: 24px;
+    /*
+      The film is as wide as the margins allow, or as wide as its height allows when the screen is short.
+      The height left for it is the screen less the pills, the tabs, two rows of controls and the gaps between.
+    */
+    --film-w: min(
+      100vw - 2 * var(--margin),
+      (100dvh - var(--topbar) - var(--tabbar) - 2 * var(--control) - 3 * var(--s-2) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 9 / 16,
+      780px * 9 / 16
+    );
+    /* The least room the two pills, and the row of film controls, need side by side. */
+    --pills-min: 250px;
+  }
   body { background: var(--space); }
   .app { height: auto; min-height: 100dvh; display: block; }
   .topbar {
     position: fixed; top: 0; left: 0; right: 0; z-index: 4; pointer-events: none;
     height: calc(var(--topbar) + env(safe-area-inset-top));
-    padding: calc(var(--s-2) + env(safe-area-inset-top)) max(var(--s-4), env(safe-area-inset-right)) var(--s-2) max(var(--s-4), env(safe-area-inset-left));
+    padding: calc(var(--s-2) + env(safe-area-inset-top)) max(var(--margin), env(safe-area-inset-right)) var(--s-2) max(var(--margin), env(safe-area-inset-left));
   }
   .topbar > * { pointer-events: auto; }
   .wordmark, .viewtabs {
@@ -342,13 +368,14 @@ fieldset.setting > .setting-label { margin-bottom: var(--s-1); }
   /* Trip: the finished route fills the screen and the sheet rides over its lower part. */
   .workspace[data-view='trip'] .preview-frame { position: absolute; inset: 0; max-height: none; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
   /* Lifted, so the route sits in the open part of the screen above the sheet. */
-  .workspace[data-view='trip'] .preview-canvas { object-fit: cover; transform: translateY(-9dvh); }
+  /* Taller than the screen by twice the lift, so the route keeps its place and no strip of dark space is left under the sheet. */
+  .workspace[data-view='trip'] .preview-canvas { object-fit: cover; height: calc(100% + 18dvh); transform: translateY(-18dvh); }
   .workspace[data-view='trip'] :is(.transport, .clip, .preview-hint) { display: none; }
   .workspace[data-view='video'] .editor { display: none; }
   .editor {
     position: relative; z-index: 1; overflow: visible; gap: var(--s-4);
     margin-top: 44dvh; min-height: 100dvh;
-    padding: var(--s-5) max(var(--s-4), env(safe-area-inset-right)) calc(var(--tabbar) + var(--s-5) + env(safe-area-inset-bottom)) max(var(--s-4), env(safe-area-inset-left));
+    padding: var(--s-5) max(var(--margin), env(safe-area-inset-right)) calc(var(--tabbar) + var(--s-5) + env(safe-area-inset-bottom)) max(var(--margin), env(safe-area-inset-left));
     border-radius: var(--r-panel) var(--r-panel) 0 0;
     background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
     box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.7), 0 -10px 30px oklch(0.12 0.028 262 / 0.18);
@@ -364,15 +391,45 @@ fieldset.setting > .setting-label { margin-bottom: var(--s-1); }
   .app[data-stuck='true'] .topbar { background: var(--glass-solid); }
   .app[data-stuck='true'] :is(.wordmark, .topbar .button-primary) { box-shadow: var(--glass-edge); }
   .app[data-stuck='true'] .search {
-    margin: 0 calc(-1 * var(--s-4)); padding: var(--s-2) var(--s-4) var(--s-3); border-radius: 0 0 var(--r-inner) var(--r-inner);
+    margin: 0 calc(-1 * var(--margin)); padding: var(--s-2) var(--margin) var(--s-3); border-radius: 0 0 var(--r-inner) var(--r-inner);
     background: var(--glass-solid); box-shadow: 0 10px 20px oklch(0.12 0.028 262 / 0.1);
   }
 
-  /* Video: the frame takes all the height the two control rows and the pills leave it. */
+  /*
+    Video: one column the width of the film. The pills above it and both rows of controls below it
+    start and end on the film's own edges.
+  */
   .workspace[data-view='video'] .stagepane {
-    padding: calc(var(--topbar) + env(safe-area-inset-top)) max(var(--s-4), env(safe-area-inset-right)) calc(var(--tabbar) + env(safe-area-inset-bottom)) max(var(--s-4), env(safe-area-inset-left));
+    padding: calc(var(--topbar) + var(--s-2) + env(safe-area-inset-top)) 0 calc(var(--tabbar) + env(safe-area-inset-bottom));
+  }
+  .workspace[data-view='video'] .preview { width: var(--film-w); margin: 0 auto; justify-content: flex-start; }
+  .workspace[data-view='video'] .preview-frame { flex: none; width: 100%; }
+  /* On a short screen the film is narrower than the controls can go, so they keep their least width and centre on it. */
+  .workspace[data-view='video'] :is(.transport, .clip) { width: max(100%, min(100vw - 2 * var(--margin), var(--pills-min))); align-self: center; }
+  /* The length is already shown beside the slider, and the film's height leaves no room for a third line here. */
+  .workspace[data-view='video'] .clip-note { display: none; }
+  .workspace[data-view='video'] .stagepane > .notice { margin: 0 var(--margin); }
+  .app:has(.workspace[data-view='video']) .topbar {
+    padding-left: max(var(--margin), env(safe-area-inset-left), min((100vw - var(--film-w)) / 2, (100vw - var(--pills-min)) / 2));
+    padding-right: max(var(--margin), env(safe-area-inset-right), min((100vw - var(--film-w)) / 2, (100vw - var(--pills-min)) / 2));
   }
   .preview { gap: var(--s-2); }
+  /*
+    Video sits on the dark of space, so its pills are light on dark. Export is the one solid pale pill,
+    the thing to do here. On Trip there is no film to export yet, so the button is not shown.
+  */
+  .app:has(.workspace[data-view='trip']) .topbar .button-primary { display: none; }
+  .topbar .button-primary { background: var(--glass-solid); color: var(--navy); }
+  .topbar .button-primary:hover:not(:disabled) { background: var(--highlight); }
+  .app:has(.workspace[data-view='video']) :is(.wordmark, .viewtabs) {
+    background: oklch(1 0 0 / 0.12); color: var(--on-primary); box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .app:has(.workspace[data-view='video']) .viewtab { color: oklch(0.82 0.025 250); }
+  .app:has(.workspace[data-view='video']) .topbar :focus-visible { outline-color: var(--lime); }
+  /* With no stops the sheet lies half over black space round the globe, so it is firmer there. */
+  .editor:has(.empty) { background: oklch(0.975 0.01 90 / 0.7); }
+  .app:has(.workspace[data-view='video']) .viewtab[aria-pressed='true'] { background: var(--glass-solid); color: var(--navy); }
   .clip { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); }
   .clip-head { flex: none; gap: var(--s-2); font-size: 13px; }
   .clip .scrubber { flex: 1; width: auto; }
@@ -380,8 +437,10 @@ fieldset.setting > .setting-label { margin-bottom: var(--s-1); }
 
   /* Name on the first line, date on the second, both starting at the same edge. */
   .stop { flex-wrap: wrap; gap: 0 var(--s-2); }
-  .stop-date { order: 3; flex: 1 1 100%; min-width: 0; padding: 0 0 0 calc(var(--grip) + var(--badge) + var(--s-2) + var(--s-2)); }
-  .stop-date input { flex: 1; width: auto; min-width: 0; max-width: 180px; }
+  .stop-date { order: 3; flex: 1 1 100%; min-width: 0; padding: 0 0 0 calc(var(--rail) + var(--badge) + var(--s-2) + var(--s-2)); }
+  /* The date field runs to the right margin, like the search field above it. */
+  .stop-date input { flex: 1; width: auto; min-width: 0; }
+  .stop .icon-button { margin-right: calc((var(--rail) - var(--control-small)) / 2); }
   .tune { position: relative; z-index: 1; width: auto; }
   .dialog { max-height: calc(100dvh - 32px); overflow-y: auto; padding: var(--s-5) var(--s-4) var(--s-4); }
   .dialog-actions .button { flex: 1; }

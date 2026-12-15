@@ -106,7 +106,7 @@ export const PALETTES: Record<string, Palette> = {
     pillText: [0.985, 0.008, 90],
     glass: [0.985, 0.008, 90],
     glassText: INK,
-    glassMuted: [0.36, 0.035, 255],
+    glassMuted: [0.3, 0.04, 255],
   },
   dusk: {
     id: 'dusk',
@@ -137,7 +137,7 @@ export const PALETTES: Record<string, Palette> = {
     pillText: [0.985, 0.008, 90],
     glass: [0.985, 0.008, 90],
     glassText: INK,
-    glassMuted: [0.36, 0.035, 255],
+    glassMuted: [0.3, 0.04, 255],
   },
 }
 

@@ -7,9 +7,15 @@ import { type Palette, css } from './palette'
 import type { FrameState } from './timeline'
 
 // National Park is drawn from US trail signs and Overpass from highway signs: both are wayfinding type.
-export const DISPLAY = '"National Park Variable"'
+export let DISPLAY = '"National Park Variable"'
 export const DISPLAY_WEIGHT = 750
-export const SANS = '"Overpass Variable"'
+export let SANS = '"Overpass Variable"'
+
+/** Swaps the film's two families. Only the type trial calls this, before the first frame is drawn. */
+export function setFilmFonts(display: string, sans: string): void {
+  DISPLAY = display
+  SANS = sans
+}
 
 export interface ScreenPoint {
   x: number
@@ -126,11 +132,16 @@ function steadyNumber(ctx: CanvasRenderingContext2D, text: string, x: number, ba
 
 const MODE_SHADE = [1, 0.62, 0.4, 0.24]
 
+// How much pale tint lies over the blurred picture. Low, so the land keeps its colour behind the words.
+const GLASS_TINT = 0.46
+// The opening title lies half over black space, where the low tint would leave navy words on dark grey.
+const GLASS_TINT_OVER_SPACE = 0.66
+
 /**
  * A frosted card: the blurred picture shows through a pale tint, with a hairline round the edge.
  * The words sit on these instead of on a dark band, so the map stays visible around and behind them.
  */
-function glass(ctx: CanvasRenderingContext2D, frost: HTMLCanvasElement, w: number, h: number, k: number, p: Palette, x: number, y: number, gw: number, gh: number, alpha: number): void {
+function glass(ctx: CanvasRenderingContext2D, frost: HTMLCanvasElement, w: number, h: number, k: number, p: Palette, x: number, y: number, gw: number, gh: number, alpha: number, tint = GLASS_TINT): void {
   if (alpha < 0.01) return
   const sx = frost.width / w
   const sy = frost.height / h
@@ -142,11 +153,11 @@ function glass(ctx: CanvasRenderingContext2D, frost: HTMLCanvasElement, w: numbe
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(frost, x * sx, y * sy, gw * sx, gh * sy, x, y, gw, gh)
-  ctx.fillStyle = css(p.glass, 0.72)
+  ctx.fillStyle = css(p.glass, tint)
   ctx.fillRect(x, y, gw, gh)
   // Half of this line is clipped away, which leaves a thin bright edge inside the card.
   ctx.lineWidth = 4 * k
-  ctx.strokeStyle = css(p.glass, 0.8)
+  ctx.strokeStyle = css(p.glass, 0.6)
   ctx.beginPath()
   ctx.roundRect(x, y, gw, gh, 44 * k)
   ctx.stroke()
@@ -201,7 +212,7 @@ export function drawOverlay(
   // Cards run a little wider than the words, so the words keep the 76 unit margin.
   const edge = 40 * k
   const cardWidth = w - edge * 2
-  const card = (y: number, bottom: number, alpha: number, x = edge, width = cardWidth) => glass(ctx, frost, w, h, k, p, x, y * k, width, (bottom - y) * k, alpha)
+  const card = (y: number, bottom: number, alpha: number, x = edge, width = cardWidth, tint?: number) => glass(ctx, frost, w, h, k, p, x, y * k, width, (bottom - y) * k, alpha, tint)
 
   streaks(ctx, w, h, k, state, p, streakStrength)
 
@@ -211,7 +222,7 @@ export function drawOverlay(
   if (state.titleAlpha > 0.01) {
     ctx.font = `${DISPLAY_WEIGHT} ${104 * k}px ${DISPLAY}`
     const lines = wrap(ctx, film.title, maxText).slice(0, 3)
-    card(262, film.dateRange ? 400 + lines.length * 104 : 344 + lines.length * 104, state.titleAlpha)
+    card(262, film.dateRange ? 400 + lines.length * 104 : 344 + lines.length * 104, state.titleAlpha, edge, cardWidth, GLASS_TINT_OVER_SPACE)
     ctx.globalAlpha = state.titleAlpha
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
@@ -307,23 +318,25 @@ export function drawOverlay(
     const stop = film.stops[state.card.stop]
     const rise = (1 - cardAlpha) * 36 * k
     const size = fitFont(ctx, stop.name, DISPLAY, 128 * k, maxText, DISPLAY_WEIGHT)
-    card(1236 + rise / k, 1300 + (size + 44 * k + rise) / k + 64 + 40, cardAlpha)
+    // The place leads. Date, country and the stop count follow on one line, the count at the right margin.
+    card(1256 + rise / k, 1270 + (size + 44 * k + rise) / k + 64 + 40, cardAlpha)
     ctx.globalAlpha = cardAlpha
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
-    ctx.font = `600 ${32 * k}px ${SANS}`
-    ctx.fillStyle = css(p.glassMuted)
-    ctx.fillText(`Stop ${state.card.stop + 1} of ${film.stops.length}`, margin + 4 * k, 1290 * k + rise)
     ctx.fillStyle = css(p.glassText)
     ctx.font = `${DISPLAY_WEIGHT} ${size}px ${DISPLAY}`
-    ctx.fillText(stop.name, margin, 1300 * k + size + rise)
-    const rowY = 1300 * k + size + 44 * k + rise
+    ctx.fillText(stop.name, margin, 1270 * k + size + rise)
+    const rowY = 1270 * k + size + 44 * k + rise
     let x = margin
     if (stop.date) x += pill(ctx, stop.date, margin, rowY, k, p) + 22 * k
     ctx.font = `500 ${38 * k}px ${SANS}`
     ctx.fillStyle = css(p.glassMuted)
     ctx.textBaseline = 'middle'
     ctx.fillText(stop.country, x, rowY + 34 * k)
+    ctx.textAlign = 'right'
+    ctx.font = `600 ${32 * k}px ${SANS}`
+    ctx.fillText(`${state.card.stop + 1} of ${film.stops.length}`, w - margin, rowY + 34 * k)
+    ctx.textAlign = 'left'
     ctx.globalAlpha = 1
   }
 
@@ -337,8 +350,10 @@ export function drawOverlay(
     // Place names stay out of the title at the top and the mileage block at the bottom.
     const labelTop = (360 + 90 * (lines.length - 1) + 70) * k
     const labelBottom = film.totalMiles > 0 ? 1170 * k : 1540 * k
-    card(246, film.dateRange ? 362 + lines.length * 90 : 314 + lines.length * 90, state.outroAlpha)
-    card(film.totalMiles > 0 ? 1200 : 1570, 1668, state.outroAlpha)
+    // A wide trip pulls the closing shot back until black space shows round the globe, so its cards take the firmer tint.
+    const outroTint = state.cam.dist > 1 ? GLASS_TINT_OVER_SPACE : GLASS_TINT
+    card(246, film.dateRange ? 362 + lines.length * 90 : 314 + lines.length * 90, state.outroAlpha, edge, cardWidth, outroTint)
+    card(film.totalMiles > 0 ? 1200 : 1570, 1668, state.outroAlpha, edge, cardWidth, outroTint)
     ctx.font = `600 ${38 * k}px ${SANS}`
     film.stops.forEach((stop, i) => {
       const pt = points[i]
