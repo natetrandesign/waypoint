@@ -89,7 +89,7 @@ export function parseExportSettings(value: unknown): ExportSettings {
   return { fps: v.fps as FrameRate, resolution: v.resolution as ResolutionId, format: v.format as FormatId, pace: v.pace }
 }
 
-const STORAGE_KEY = 'waypoint.export.v1'
+export const STORAGE_KEY = 'waypoint.export.v1'
 
 export function loadExportSettings(): ExportSettings {
   const raw = localStorage.getItem(STORAGE_KEY)

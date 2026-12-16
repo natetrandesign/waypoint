@@ -251,10 +251,11 @@ export function drawOverlay(
     while (since > 0 && leg.track[since - 1].primary === sample.primary) since--
     const fresh = smoothstep(0, 1.2, state.leg.u * last - since + 0.5)
     const size = fitFont(ctx, sample.primary, DISPLAY, 104 * k, maxText, DISPLAY_WEIGHT)
-    const nameBase = 344 * k + size
+    // The card starts at 232, below the top 12% (230 of 1920) where Instagram draws its own interface.
+    const nameBase = 364 * k + size
 
     // The marker's name tag first, so the cards sit over it if they ever meet.
-    if (beacon && beacon.y > 600 * k && beacon.y < 1340 * k) {
+    if (beacon && beacon.y > 620 * k && beacon.y < 1340 * k) {
       ctx.font = `600 ${34 * k}px ${SANS}`
       const tagWidth = ctx.measureText(leg.toName).width + 52 * k
       const tx = Math.min(Math.max(beacon.x - tagWidth / 2, edge), w - edge - tagWidth)
@@ -276,9 +277,9 @@ export function drawOverlay(
       ctx.fillText(leg.toName, tx + 26 * k, ty + 32 * k)
     }
 
-    card(212, sample.near ? (nameBase + 96 * k) / k : (nameBase + 44 * k) / k, legAlpha)
+    card(232, sample.near ? (nameBase + 96 * k) / k : (nameBase + 44 * k) / k, legAlpha)
     ctx.globalAlpha = legAlpha
-    pill(ctx, `${MODE_LABEL[leg.mode]} to ${leg.toName}, ${leg.distanceLabel}`, margin, 250 * k, k, p)
+    pill(ctx, `${MODE_LABEL[leg.mode]} to ${leg.toName}, ${leg.distanceLabel}`, margin, 270 * k, k, p)
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
     ctx.globalAlpha = legAlpha * (0.25 + 0.75 * fresh)
@@ -349,11 +350,12 @@ export function drawOverlay(
     const lines = wrap(ctx, film.title, maxText).slice(0, 2)
     // Place names stay out of the title at the top and the mileage block at the bottom.
     const labelTop = (360 + 90 * (lines.length - 1) + 70) * k
-    const labelBottom = film.totalMiles > 0 ? 1170 * k : 1540 * k
+    const labelBottom = film.totalMiles > 0 ? 1134 * k : 1504 * k
     // A wide trip pulls the closing shot back until black space shows round the globe, so its cards take the firmer tint.
     const outroTint = state.cam.dist > 1 ? GLASS_TINT_OVER_SPACE : GLASS_TINT
     card(246, film.dateRange ? 362 + lines.length * 90 : 314 + lines.length * 90, state.outroAlpha, edge, cardWidth, outroTint)
-    card(film.totalMiles > 0 ? 1200 : 1570, 1668, state.outroAlpha, edge, cardWidth, outroTint)
+    // The totals card ends at 1632, above the bottom 15% where Instagram draws its own interface.
+    card(film.totalMiles > 0 ? 1164 : 1534, 1632, state.outroAlpha, edge, cardWidth, outroTint)
     ctx.font = `600 ${38 * k}px ${SANS}`
     film.stops.forEach((stop, i) => {
       const pt = points[i]
@@ -397,9 +399,9 @@ export function drawOverlay(
     if (film.totalMiles > 0) {
     ctx.fillStyle = css(p.glassMuted)
     ctx.font = `600 ${32 * k}px ${SANS}`
-    ctx.fillText('Miles travelled', w / 2, 1262 * k)
+    ctx.fillText('Miles travelled', w / 2, 1226 * k)
     ctx.fillStyle = css(p.glassText)
-    steadyNumber(ctx, formatCount(film.totalMiles * grow), w / 2, 1440 * k, 184 * k, 'center')
+    steadyNumber(ctx, formatCount(film.totalMiles * grow), w / 2, 1404 * k, 184 * k, 'center')
 
       const barWidth = maxText - 96 * k
       const barLeft = (w - barWidth) / 2
@@ -411,7 +413,7 @@ export function drawOverlay(
         const width = Math.max(barHeight, full) * grow
         ctx.fillStyle = css(p.glassText, MODE_SHADE[i])
         ctx.beginPath()
-        ctx.roundRect(x, 1486 * k, width, barHeight, barHeight / 2)
+        ctx.roundRect(x, 1450 * k, width, barHeight, barHeight / 2)
         ctx.fill()
         x += Math.max(barHeight, full) + gap
       })
@@ -431,10 +433,10 @@ export function drawOverlay(
       items.forEach((text, i) => {
         ctx.fillStyle = css(p.glassText, MODE_SHADE[i])
         ctx.beginPath()
-        ctx.arc(lx + dot / 2, 1556 * k, dot / 2, 0, Math.PI * 2)
+        ctx.arc(lx + dot / 2, 1520 * k, dot / 2, 0, Math.PI * 2)
         ctx.fill()
         ctx.fillStyle = css(p.glassMuted)
-        ctx.fillText(text, lx + dot + 12 * k, 1558 * k)
+        ctx.fillText(text, lx + dot + 12 * k, 1522 * k)
         lx += widths[i] + spacing
       })
     }
@@ -444,7 +446,7 @@ export function drawOverlay(
     ctx.textBaseline = 'alphabetic'
     ctx.fillStyle = css(p.glassMuted)
     ctx.font = `600 ${32 * k}px ${SANS}`
-    ctx.fillText(film.stats.map((st) => `${st.value} ${st.label}`).join(', '), w / 2, 1626 * k)
+    ctx.fillText(film.stats.map((st) => `${st.value} ${st.label}`).join(', '), w / 2, 1590 * k)
     ctx.globalAlpha = 1
   }
 }

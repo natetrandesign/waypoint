@@ -140,6 +140,15 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
   const supported = support ? support.resolutions[settings.resolution] && support.formats[settings.format] : null
   const speed = 1 / settings.pace
 
+  // Export starts disabled while the browser is asked what it can encode, so it takes focus once, when it is first ready.
+  const exportRef = useRef<HTMLButtonElement>(null)
+  const focusedExport = useRef(false)
+  useEffect(() => {
+    if (supported !== true || focusedExport.current) return
+    focusedExport.current = true
+    exportRef.current?.focus()
+  }, [supported])
+
   return (
     <dialog
       ref={dialogRef}
@@ -209,7 +218,7 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
             <button className="button button-soft" onClick={() => dialogRef.current?.close()}>
               Not now
             </button>
-            <button className="button button-primary" onClick={run} disabled={supported !== true} autoFocus>
+            <button ref={exportRef} className="button button-primary" onClick={run} disabled={supported !== true}>
               Export
             </button>
           </div>
@@ -218,7 +227,8 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
 
       {status.kind === 'running' && (
         <>
-          <p className="dialog-lead" aria-live="polite">
+          {/* Not a live region: the figure changes every frame. The progress bar carries the value for screen readers. */}
+          <p className="dialog-lead">
             Rendering frame by frame. {Math.round(status.fraction * 100)}%
           </p>
           <progress className="progress" max={1} value={status.fraction} aria-label="Export progress" />

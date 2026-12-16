@@ -106,7 +106,9 @@ function StopItem({ stop, index, next, dispatch }: { stop: Stop; index: number; 
           <span className="stop-country">{placeLine(stop.country, stop.region)}</span>
         </div>
         <div className="stop-date">
-          <label htmlFor={dateId}>Arrived</label>
+          <label htmlFor={dateId}>
+            Arrived<span className="visually-hidden"> at {stop.name}</span>
+          </label>
           <input
             id={dateId}
             type="date"
@@ -224,6 +226,7 @@ function PlaceSearch({ dispatch, autoFocus, count }: { dispatch: Dispatch<TripAc
 
 export function Editor({ trip, dispatch }: Props) {
   const titleId = useId()
+  const [confirmingClear, setConfirmingClear] = useState(false)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -306,14 +309,27 @@ export function Editor({ trip, dispatch }: Props) {
 
       {trip.stops.length > 0 && (
         <div className="editor-foot">
-          <button
-            className="button button-quiet"
-            onClick={() => {
-              if (window.confirm('Remove every stop and start over?')) dispatch({ type: 'replace', trip: EMPTY_TRIP })
-            }}
-          >
-            Clear the trip
-          </button>
+          {confirmingClear ? (
+            <>
+              <p>Remove every stop and start over?</p>
+              <button
+                className="button button-primary button-small"
+                onClick={() => {
+                  setConfirmingClear(false)
+                  dispatch({ type: 'replace', trip: EMPTY_TRIP })
+                }}
+              >
+                Remove every stop
+              </button>
+              <button className="button button-soft button-small" onClick={() => setConfirmingClear(false)} autoFocus>
+                Keep the trip
+              </button>
+            </>
+          ) : (
+            <button className="button button-quiet" onClick={() => setConfirmingClear(true)}>
+              Clear the trip
+            </button>
+          )}
         </div>
       )}
     </section>

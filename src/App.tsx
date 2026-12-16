@@ -68,7 +68,7 @@ export function App() {
     <div className="app" data-stuck={narrow && view === 'trip' && stuck}>
       <header className="topbar">
         <div className="wordmark">
-          <span className="wordmark-name">Waypoint</span>
+          <h1 className="wordmark-name">Waypoint</h1>
           <span className="wordmark-note">Trip videos from a map</span>
         </div>
         <button

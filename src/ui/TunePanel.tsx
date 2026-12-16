@@ -45,6 +45,7 @@ export function TunePanel({ tuning, onTuning, paletteId, onPalette }: Props) {
             {s.label} <output>{tuning[s.key]}</output>
           </span>
           <input
+            className="scrubber"
             type="range"
             min={s.min}
             max={s.max}

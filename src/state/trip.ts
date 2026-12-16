@@ -192,7 +192,7 @@ export const kmToMiles = (km: number) => km / KM_PER_MILE
 export const formatCount = (n: number) => Math.round(n).toLocaleString('en-US')
 export const formatMiles = (km: number) => `${formatCount(kmToMiles(km))} mi`
 
-const STORAGE_KEY = 'waypoint.trip.v1'
+export const STORAGE_KEY = 'waypoint.trip.v1'
 
 export function loadTrip(): Trip {
   const raw = localStorage.getItem(STORAGE_KEY)

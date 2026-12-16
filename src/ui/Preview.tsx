@@ -157,7 +157,7 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
     dirtyRef.current = true
   }
 
-  // Off screen the film pauses. Coming back on screen, it plays from the start.
+  // Off screen the film pauses. Coming back on screen, it goes back to the start, and plays unless reduced motion is asked for.
   const wasVisible = useRef(visible)
   useEffect(() => {
     if (visible === wasVisible.current) return
@@ -165,7 +165,7 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
     if (!visible) setPlayingBoth(false)
     else if (filmRef.current) {
       seek(0)
-      setPlayingBoth(true)
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlayingBoth(true)
     }
   })
 
@@ -207,6 +207,7 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
           value={Math.min(time, duration || 1)}
           disabled={!film}
           aria-label="Position in the video"
+          aria-valuetext={`${clock(time * pace)} of ${clock(duration * pace)}`}
           onChange={(e) => {
             setPlayingBoth(false)
             seek(Number(e.target.value))

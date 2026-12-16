@@ -4,6 +4,7 @@ import '@fontsource-variable/national-park'
 import '@fontsource-variable/overpass'
 import './ui/styles.css'
 import { App } from './App'
+import { ErrorScreen } from './ui/ErrorScreen'
 import { applyTypeTrial } from './ui/typeTrial'
 
 const root = document.getElementById('root')
@@ -12,7 +13,9 @@ if (!root) throw new Error('index.html is missing the #root element')
 void applyTypeTrial().then(() => {
   createRoot(root).render(
     <StrictMode>
-      <App />
+      <ErrorScreen>
+        <App />
+      </ErrorScreen>
     </StrictMode>,
   )
 })

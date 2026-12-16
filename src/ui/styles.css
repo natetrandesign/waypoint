@@ -17,12 +17,7 @@
   --ink-faint: oklch(0.42 0.03 255);
   --hairline: oklch(0.21 0.04 255 / 0.14);
   --hairline-strong: oklch(0.21 0.04 255 / 0.3);
-  --sea: oklch(0.85 0.045 240);
   --sea-soft: oklch(0.93 0.022 240);
-  --leaf: oklch(0.88 0.05 165);
-  --leaf-soft: oklch(0.94 0.028 165);
-  --sun: oklch(0.95 0.09 98);
-  --sun-deep: oklch(0.9 0.12 98);
   --highlight: oklch(0.95 0.07 98);
   --warn-ink: oklch(0.36 0.075 75);
   --error-ink: oklch(0.45 0.14 28);
@@ -44,8 +39,6 @@
   --on-primary: oklch(0.985 0.008 90);
   --stage-bg: var(--sea-soft);
   --backdrop: oklch(0.12 0.028 262 / 0.4);
-  --frame-shadow: 0 0 0 1px var(--hairline-strong);
-  --dialog-shadow: 0 0 0 1px var(--hairline-strong), 0 24px 48px oklch(0.21 0.04 255 / 0.18);
 
   /* Controls are pills and panels are soft, like pebbles of glass lying on the map. */
   --r-panel: 28px;
@@ -104,7 +97,7 @@ button, input, select { font: inherit; color: inherit; }
 .app { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: var(--s-3) var(--s-5); }
 .wordmark { display: flex; align-items: baseline; gap: var(--s-3); }
-.wordmark-name { font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1; letter-spacing: -0.02em; }
+.wordmark-name { margin: 0; font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1; letter-spacing: -0.02em; }
 .wordmark-note { color: var(--ink-muted); font-size: 14px; }
 .workspace { display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); gap: var(--s-5); padding: 0 var(--s-5) var(--s-5); min-height: 0; }
 
@@ -224,7 +217,8 @@ input::placeholder { color: var(--ink-faint); }
 .result-country { font-size: 14px; color: var(--ink-muted); }
 .results-empty { padding: var(--s-2); color: var(--ink-muted); font-size: 14px; }
 
-.editor-foot { display: flex; justify-content: flex-start; margin-top: auto; }
+.editor-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--s-2); margin-top: auto; }
+.editor-foot p { flex-basis: 100%; font-size: 14px; }
 
 .notice { padding: var(--s-3); border-radius: var(--r-inner); font-size: 14px; }
 .notice-warn { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); background: var(--highlight); color: var(--warn-ink); }
@@ -298,6 +292,16 @@ fieldset.setting > .setting-label { margin-bottom: var(--s-1); }
 .segment.is-disabled input { cursor: not-allowed; }
 /* The one figure that decides whether the file can be sent: set as a heading, centred over the buttons. */
 .dialog-summary { margin: 0; text-align: center; font-family: var(--display); font-weight: 750; font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+/* Error screen. Its own pale ground, since on a phone the page behind is the dark of space. */
+.crash {
+  position: relative; z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-4);
+  min-height: 100dvh; padding: calc(var(--s-6) + env(safe-area-inset-top)) var(--s-5) var(--s-6); background: var(--canvas); color: var(--ink);
+}
+.crash h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1.05; letter-spacing: -0.02em; }
+.crash p { max-width: 40ch; }
+.crash-note { font-size: 14px; color: var(--ink-muted); }
+.crash-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 
 /* Tuning tool */
 @media (min-width: 901px) { .workspace:has(.tune) { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr) auto; } }
