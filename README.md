@@ -64,6 +64,19 @@ python3 -I scripts/voice_sim_audio.py src/voice/fixtures/holdout-cases.json --mo
 
 Results on 2026-12-20 (perfect trips, out of 10): tuned set 10 as text and 7 from audio. Held-out set 5 as text before two logic fixes and 6 after, 2 from audio. Most audio misses are cities the recogniser misheard. The held-out number is the honest one.
 
+#### Rules compared with a model
+
+`src/voice/model.ts` reads the same trips with a language model instead of rules. The model gets the system prompt and JSON schema in `src/voice/model-spec.json` and answers with city names, country codes and modes, which are then looked up in the same city list. The app does not use it yet: it would need a server function and an API key, and transcripts would go to the model provider.
+
+`scripts/voice_model_run.py` sent all 40 readings (20 trips, text and audio) to the model once and recorded the answers in `src/voice/fixtures/model-claude-opus-5-5.json`. `src/voice/model-accuracy.test.ts` replays them with no network. The prompt was written once and not tuned, so both sets are unseen for the model.
+
+| Held-out set, perfect trips of 10 | Text | Audio |
+|---|---|---|
+| Rules (`parse.ts`) | 6 | 2 |
+| Claude Opus 5.5, medium effort | 10 | 6 |
+
+On the tuned set the model got 10 as text and 9 from audio. Every audio miss traces back to the recogniser: "K-Town" for Cape Town, "close over" for drove over, Kuala Lumpur dropped. The model left those out and said why in its notes instead of guessing. Median answer time was 1.9 seconds, slowest 6.2, about $0.013 a trip at list price. One run only, so small differences between runs are possible.
+
 ## Known limits
 
 - Export needs WebCodecs H.264 encoding. Chrome and Edge have it. Safari and Firefox are untested, and the export dialog says so when the encoder is missing.
@@ -80,7 +93,7 @@ Results on 2026-12-20 (perfect trips, out of 10): tuned set 10 as text and 7 fro
 - Same-named cities outside the US, UK and a few other countries have no region to tell them apart.
 - The phone layout is checked at 375 by 812 in desktop Chrome only. No real iPhone or Safari run yet.
 - The main bundle is about 2 MB before gzip. The exporter is not lazy loaded yet.
-- Voice planning reads speech with rules, not a language model. On trips phrased in ways it was not tuned on it got 5 or 6 of 10 exactly right as text. It misses nicknames it does not know (Joburg), Canadian provinces as hints ("London, Ontario"), and places named in passing ("on the border with Detroit"). Everything it hears is shown for checking first.
+- Voice planning reads speech with rules, not a language model. On trips phrased in ways it was not tuned on it got 5 or 6 of 10 exactly right as text, against 10 of 10 for a model in the comparison above. It misses nicknames it does not know (Joburg), Canadian provinces as hints ("London, Ontario"), and places named in passing ("on the border with Detroit"). Everything it hears is shown for checking first.
 - Voice needs Chrome or Safari. Firefox and the Claude desktop app's browser have no working speech recognition, so the panel offers typing there. It has not been tried with a real voice on a real phone yet.
 - Dates are not read from speech yet.
 - Not yet tested with real users. See `PROJECT-BRIEF.md` for what is verified and what is not.

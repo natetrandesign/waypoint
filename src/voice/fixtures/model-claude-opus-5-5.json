@@ -1,0 +1,1201 @@
+{
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "results": [
+  {
+   "id": 1,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Boston",
+      "country": "US",
+      "region": "MA",
+      "arrivalMode": "train"
+     },
+     {
+      "name": "Portland",
+      "country": "US",
+      "region": "ME",
+      "arrivalMode": "car"
+     }
+    ],
+    "notes": [
+     "The starting city sounded like \"in it\" and couldn't be identified with confidence, so it was left out. It may have been New York City, since they took Amtrak up to Boston, but this is not certain.",
+     "Boston is listed with train as its arrival mode because they reached it by Amtrak. It was not the real starting point."
+    ]
+   },
+   "ms": 5670,
+   "usd": 0.0162956
+  },
+  {
+   "id": 1,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "New York City",
+      "country": "US",
+      "region": "NY",
+      "arrivalMode": null
+     },
+     {
+      "name": "Boston",
+      "country": "US",
+      "region": "MA",
+      "arrivalMode": "train"
+     },
+     {
+      "name": "Portland",
+      "country": "US",
+      "region": "ME",
+      "arrivalMode": "car"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1693,
+   "usd": 0.0111416
+  },
+  {
+   "id": 2,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Paris",
+      "country": "FR",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Dijon",
+      "country": "FR",
+      "region": null,
+      "arrivalMode": "train"
+     },
+     {
+      "name": "Geneva",
+      "country": "CH",
+      "region": null,
+      "arrivalMode": "car"
+     }
+    ],
+    "notes": [
+     "Lyon was corrected to \"Dijian\", which I took to be Dijon."
+    ]
+   },
+   "ms": 1991,
+   "usd": 0.0124896
+  },
+  {
+   "id": 2,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Paris",
+      "country": "FR",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Dijon",
+      "country": "FR",
+      "region": null,
+      "arrivalMode": "train"
+     },
+     {
+      "name": "Geneva",
+      "country": "CH",
+      "region": null,
+      "arrivalMode": "car"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1466,
+   "usd": 0.0112856
+  },
+  {
+   "id": 3,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Ho Chi Minh City",
+      "country": "VN",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Da Nang",
+      "country": "VN",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Hanoi",
+      "country": "VN",
+      "region": null,
+      "arrivalMode": "plane"
+     }
+    ],
+    "notes": [
+     "I took \"Saigon\" to mean Ho Chi Minh City.",
+     "I took \"the nang\" and \"the nangui\" to mean Da Nang.",
+     "You didn't say how you got from Ho Chi Minh City to Da Nang, so that leg has no travel mode."
+    ]
+   },
+   "ms": 2684,
+   "usd": 0.014277600000000001
+  },
+  {
+   "id": 3,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Ho Chi Minh City",
+      "country": "VN",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Da Nang",
+      "country": "VN",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Hanoi",
+      "country": "VN",
+      "region": null,
+      "arrivalMode": "plane"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1699,
+   "usd": 0.0113896
+  },
+  {
+   "id": 4,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Lima",
+      "country": "PE",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Cusco",
+      "country": "PE",
+      "region": null,
+      "arrivalMode": "plane"
+     },
+     {
+      "name": "Puno",
+      "country": "PE",
+      "region": null,
+      "arrivalMode": "train"
+     }
+    ],
+    "notes": [
+     "Lake Titicaca was mentioned only to describe where Puno is, so it is not listed as a stop."
+    ]
+   },
+   "ms": 1944,
+   "usd": 0.011949600000000001
+  },
+  {
+   "id": 4,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Lima",
+      "country": "PE",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Cusco",
+      "country": "PE",
+      "region": null,
+      "arrivalMode": "plane"
+     },
+     {
+      "name": "Puno",
+      "country": "PE",
+      "region": null,
+      "arrivalMode": "train"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1474,
+   "usd": 0.0112616
+  },
+  {
+   "id": 5,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Sydney",
+      "country": "AU",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Canberra",
+      "country": "AU",
+      "region": null,
+      "arrivalMode": "car"
+     },
+     {
+      "name": "Sydney",
+      "country": "AU",
+      "region": null,
+      "arrivalMode": "car"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1949,
+   "usd": 0.0120136
+  },
+  {
+   "id": 5,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Sydney",
+      "country": "AU",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Canberra",
+      "country": "AU",
+      "region": null,
+      "arrivalMode": "car"
+     },
+     {
+      "name": "Sydney",
+      "country": "AU",
+      "region": null,
+      "arrivalMode": "car"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1933,
+   "usd": 0.0119976
+  },
+  {
+   "id": 6,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Los Angeles",
+      "country": "US",
+      "region": "CA",
+      "arrivalMode": null
+     },
+     {
+      "name": "Tokyo",
+      "country": "JP",
+      "region": null,
+      "arrivalMode": "plane"
+     },
+     {
+      "name": "London",
+      "country": "GB",
+      "region": null,
+      "arrivalMode": "plane"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1536,
+   "usd": 0.0111616
+  },
+  {
+   "id": 6,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Los Angeles",
+      "country": "US",
+      "region": "CA",
+      "arrivalMode": null
+     },
+     {
+      "name": "Tokyo",
+      "country": "JP",
+      "region": null,
+      "arrivalMode": "plane"
+     },
+     {
+      "name": "London",
+      "country": "GB",
+      "region": null,
+      "arrivalMode": "plane"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1624,
+   "usd": 0.0112336
+  },
+  {
+   "id": 7,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Denver",
+      "country": "US",
+      "region": "CO",
+      "arrivalMode": null
+     },
+     {
+      "name": "Las Vegas",
+      "country": "US",
+      "region": "NV",
+      "arrivalMode": "plane"
+     },
+     {
+      "name": "Phoenix",
+      "country": "US",
+      "region": "AZ",
+      "arrivalMode": "car"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1663,
+   "usd": 0.0111616
+  },
+  {
+   "id": 7,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Denver",
+      "country": "US",
+      "region": "CO",
+      "arrivalMode": null
+     },
+     {
+      "name": "Las Vegas",
+      "country": "US",
+      "region": "NV",
+      "arrivalMode": "plane"
+     },
+     {
+      "name": "Phoenix",
+      "country": "US",
+      "region": "AZ",
+      "arrivalMode": "car"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1418,
+   "usd": 0.0112336
+  },
+  {
+   "id": 8,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Stockholm",
+      "country": "SE",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Helsinki",
+      "country": "FI",
+      "region": null,
+      "arrivalMode": "boat"
+     },
+     {
+      "name": "Tallinn",
+      "country": "EE",
+      "region": null,
+      "arrivalMode": "boat"
+     }
+    ],
+    "notes": [
+     "I read \"Tannin\" as Tallinn because the traveller said it is in Estonia, has an old town and is a ferry ride from Helsinki."
+    ]
+   },
+   "ms": 2240,
+   "usd": 0.013045600000000001
+  },
+  {
+   "id": 8,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Stockholm",
+      "country": "SE",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Helsinki",
+      "country": "FI",
+      "region": null,
+      "arrivalMode": "boat"
+     },
+     {
+      "name": "Tallinn",
+      "country": "EE",
+      "region": null,
+      "arrivalMode": "boat"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1541,
+   "usd": 0.011357599999999999
+  },
+  {
+   "id": 9,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Lisbon",
+      "country": "PT",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Porto",
+      "country": "PT",
+      "region": null,
+      "arrivalMode": "train"
+     },
+     {
+      "name": "Madrid",
+      "country": "ES",
+      "region": null,
+      "arrivalMode": null
+     }
+    ],
+    "notes": [
+     "\"Puerto\" was taken to mean Porto, Portugal, since the trip came by train from Lisbon.",
+     "You didn't say how you got from Porto to Madrid, so that leg has no travel mode."
+    ]
+   },
+   "ms": 2353,
+   "usd": 0.0130416
+  },
+  {
+   "id": 9,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Lisbon",
+      "country": "PT",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Porto",
+      "country": "PT",
+      "region": null,
+      "arrivalMode": "train"
+     },
+     {
+      "name": "Madrid",
+      "country": "ES",
+      "region": null,
+      "arrivalMode": null
+     }
+    ],
+    "notes": [
+     "The way of travelling from Porto to Madrid was not said."
+    ]
+   },
+   "ms": 1530,
+   "usd": 0.011565599999999999
+  },
+  {
+   "id": 10,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Philadelphia",
+      "country": "US",
+      "region": "PA",
+      "arrivalMode": null
+     },
+     {
+      "name": "Cambridge",
+      "country": "US",
+      "region": "MA",
+      "arrivalMode": "car"
+     },
+     {
+      "name": "Chicago",
+      "country": "US",
+      "region": "IL",
+      "arrivalMode": "plane"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1380,
+   "usd": 0.0112976
+  },
+  {
+   "id": 10,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Philadelphia",
+      "country": "US",
+      "region": "PA",
+      "arrivalMode": null
+     },
+     {
+      "name": "Cambridge",
+      "country": "US",
+      "region": "MA",
+      "arrivalMode": "car"
+     },
+     {
+      "name": "Chicago",
+      "country": "US",
+      "region": "IL",
+      "arrivalMode": "plane"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1472,
+   "usd": 0.0113376
+  },
+  {
+   "id": 11,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Austin",
+      "country": "US",
+      "region": "TX",
+      "arrivalMode": null
+     },
+     {
+      "name": "New Orleans",
+      "country": "US",
+      "region": "LA",
+      "arrivalMode": "car"
+     },
+     {
+      "name": "San Francisco",
+      "country": "US",
+      "region": "CA",
+      "arrivalMode": "plane"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1556,
+   "usd": 0.0113056
+  },
+  {
+   "id": 11,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Austin",
+      "country": "US",
+      "region": "TX",
+      "arrivalMode": null
+     },
+     {
+      "name": "New Orleans",
+      "country": "US",
+      "region": "LA",
+      "arrivalMode": "car"
+     },
+     {
+      "name": "San Francisco",
+      "country": "US",
+      "region": "CA",
+      "arrivalMode": "plane"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1930,
+   "usd": 0.011845600000000001
+  },
+  {
+   "id": 12,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Vienna",
+      "country": "AT",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Munich",
+      "country": "DE",
+      "region": null,
+      "arrivalMode": "train"
+     },
+     {
+      "name": "Florence",
+      "country": "IT",
+      "region": null,
+      "arrivalMode": null
+     }
+    ],
+    "notes": [
+     "The trip from Munich to Florence was called overnight, but it was not said whether it was a night train or a bus, so how they got there is left blank."
+    ]
+   },
+   "ms": 4455,
+   "usd": 0.0178016
+  },
+  {
+   "id": 12,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Vienna",
+      "country": "AT",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Munich",
+      "country": "DE",
+      "region": null,
+      "arrivalMode": "train"
+     },
+     {
+      "name": "Florence",
+      "country": "IT",
+      "region": null,
+      "arrivalMode": "car"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 2046,
+   "usd": 0.011933599999999999
+  },
+  {
+   "id": 13,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Seoul",
+      "country": "KR",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Busan",
+      "country": "KR",
+      "region": null,
+      "arrivalMode": "car"
+     },
+     {
+      "name": "Fukuoka",
+      "country": "JP",
+      "region": null,
+      "arrivalMode": "boat"
+     }
+    ],
+    "notes": [
+     "I took \"soul\" to mean Seoul, since the trip continues to Busan.",
+     "The trip to Busan was by bus, not the bullet train. The speaker corrected this because the train was sold out."
+    ]
+   },
+   "ms": 2259,
+   "usd": 0.0125136
+  },
+  {
+   "id": 13,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Seoul",
+      "country": "KR",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Busan",
+      "country": "KR",
+      "region": null,
+      "arrivalMode": "car"
+     },
+     {
+      "name": "Fukuoka",
+      "country": "JP",
+      "region": null,
+      "arrivalMode": "boat"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1475,
+   "usd": 0.011281600000000001
+  },
+  {
+   "id": 14,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Johannesburg",
+      "country": "ZA",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Nairobi",
+      "country": "KE",
+      "region": null,
+      "arrivalMode": "plane"
+     }
+    ],
+    "notes": [
+     "\"K-Town\" was mentioned as the first place, but it's unclear which city that nickname means. It could be Cape Town, Kampala, Kumasi or somewhere else, so I left it out.",
+     "It's also unclear whether the traveller went to K-Town or only their buddy did.",
+     "I read \"Jobug\" as Johannesburg. The four-hour Kenya Airways flight to Nairobi fits that.",
+     "The traveller didn't say how they got to Johannesburg. Since K-Town was left out, Johannesburg is listed as the first stop."
+    ]
+   },
+   "ms": 5801,
+   "usd": 0.020413599999999997
+  },
+  {
+   "id": 14,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Cape Town",
+      "country": "ZA",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Johannesburg",
+      "country": "ZA",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Nairobi",
+      "country": "KE",
+      "region": null,
+      "arrivalMode": "plane"
+     }
+    ],
+    "notes": [
+     "The traveller didn't remember how they got from Cape Town to Johannesburg, so that leg has no travel mode."
+    ]
+   },
+   "ms": 1683,
+   "usd": 0.0121776
+  },
+  {
+   "id": 15,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Buenos Aires",
+      "country": "AR",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Montevideo",
+      "country": "UY",
+      "region": null,
+      "arrivalMode": "boat"
+     },
+     {
+      "name": "Buenos Aires",
+      "country": "AR",
+      "region": null,
+      "arrivalMode": "boat"
+     }
+    ],
+    "notes": [
+     "\"Mount Avidio\" was taken to be Montevideo, reached by ferry across the river from Buenos Aires."
+    ]
+   },
+   "ms": 2268,
+   "usd": 0.012813600000000001
+  },
+  {
+   "id": 15,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Buenos Aires",
+      "country": "AR",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Montevideo",
+      "country": "UY",
+      "region": null,
+      "arrivalMode": "boat"
+     },
+     {
+      "name": "Buenos Aires",
+      "country": "AR",
+      "region": null,
+      "arrivalMode": "boat"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1482,
+   "usd": 0.0114376
+  },
+  {
+   "id": 16,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Toronto",
+      "country": "CA",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "London",
+      "country": "CA",
+      "region": null,
+      "arrivalMode": "car"
+     },
+     {
+      "name": "Windsor",
+      "country": "CA",
+      "region": null,
+      "arrivalMode": "car"
+     }
+    ],
+    "notes": [
+     "Detroit was only mentioned as a reference point, so it is not included."
+    ]
+   },
+   "ms": 1830,
+   "usd": 0.0115496
+  },
+  {
+   "id": 16,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Toronto",
+      "country": "CA",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "London",
+      "country": "CA",
+      "region": null,
+      "arrivalMode": "car"
+     },
+     {
+      "name": "Windsor",
+      "country": "CA",
+      "region": null,
+      "arrivalMode": "car"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1493,
+   "usd": 0.0111096
+  },
+  {
+   "id": 17,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Mumbai",
+      "country": "IN",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Dubai",
+      "country": "AE",
+      "region": null,
+      "arrivalMode": "plane"
+     },
+     {
+      "name": "Rome",
+      "country": "IT",
+      "region": null,
+      "arrivalMode": "plane"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 1730,
+   "usd": 0.0112976
+  },
+  {
+   "id": 17,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Mumbai",
+      "country": "IN",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Dubai",
+      "country": "AE",
+      "region": null,
+      "arrivalMode": "plane"
+     },
+     {
+      "name": "Rome",
+      "country": "IT",
+      "region": null,
+      "arrivalMode": "plane"
+     }
+    ],
+    "notes": [
+     "The cruise was on a different trip the year before, so it is not part of this route."
+    ]
+   },
+   "ms": 1887,
+   "usd": 0.0117816
+  },
+  {
+   "id": 18,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "St. Louis",
+      "country": "US",
+      "region": "MO",
+      "arrivalMode": null
+     },
+     {
+      "name": "Springfield",
+      "country": "US",
+      "region": "IL",
+      "arrivalMode": "train"
+     },
+     {
+      "name": "Indianapolis",
+      "country": "US",
+      "region": "IN",
+      "arrivalMode": null
+     }
+    ],
+    "notes": [
+     "I took 'Springfield, Illinois, one in Missouri' to mean Springfield, Illinois, not the Springfield in Missouri. The Amtrak line from St. Louis supports this.",
+     "The traveller didn't say how they got to Indianapolis.",
+     "I left out 'Phoenix' because it was only a figure of speech, not a stop."
+    ]
+   },
+   "ms": 3340,
+   "usd": 0.0161016
+  },
+  {
+   "id": 18,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "St. Louis",
+      "country": "US",
+      "region": "MO",
+      "arrivalMode": null
+     },
+     {
+      "name": "Springfield",
+      "country": "US",
+      "region": "IL",
+      "arrivalMode": "train"
+     },
+     {
+      "name": "Indianapolis",
+      "country": "US",
+      "region": "IN",
+      "arrivalMode": null
+     }
+    ],
+    "notes": [
+     "The traveller didn't say how they got from Springfield to Indianapolis.",
+     "\"Like a phoenix\" was a figure of speech, so Phoenix, AZ is not listed as a stop."
+    ]
+   },
+   "ms": 2534,
+   "usd": 0.013753600000000001
+  },
+  {
+   "id": 19,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Edinburgh",
+      "country": "GB",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Glasgow",
+      "country": "GB",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Belfast",
+      "country": "GB",
+      "region": null,
+      "arrivalMode": "boat"
+     }
+    ],
+    "notes": [
+     "I read \"eddyberg\" as Edinburgh, the starting city.",
+     "I couldn't tell how you got from Edinburgh to Glasgow. \"Close over\" might mean drove or crossed, and \"an hour and a bit\" fits both car and train, so I left it blank.",
+     "I took the trip to Belfast as a ferry, since you crossed over to it on a big boat with a cinema."
+    ]
+   },
+   "ms": 6245,
+   "usd": 0.020205599999999997
+  },
+  {
+   "id": 19,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Edinburgh",
+      "country": "GB",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Glasgow",
+      "country": "GB",
+      "region": null,
+      "arrivalMode": "car"
+     },
+     {
+      "name": "Belfast",
+      "country": "GB",
+      "region": null,
+      "arrivalMode": "boat"
+     }
+    ],
+    "notes": []
+   },
+   "ms": 2503,
+   "usd": 0.0125456
+  },
+  {
+   "id": 20,
+   "input": "audio",
+   "output": {
+    "stops": [
+     {
+      "name": "Singapore",
+      "country": "SG",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Jakarta",
+      "country": "ID",
+      "region": null,
+      "arrivalMode": null
+     }
+    ],
+    "notes": [
+     "The traveller didn't say where the trip started before going down to Singapore.",
+     "The traveller didn't say how they got from Singapore to Jakarta."
+    ]
+   },
+   "ms": 2551,
+   "usd": 0.012633600000000002
+  },
+  {
+   "id": 20,
+   "input": "text",
+   "output": {
+    "stops": [
+     {
+      "name": "Kuala Lumpur",
+      "country": "MY",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Singapore",
+      "country": "SG",
+      "region": null,
+      "arrivalMode": null
+     },
+     {
+      "name": "Jakarta",
+      "country": "ID",
+      "region": null,
+      "arrivalMode": null
+     }
+    ],
+    "notes": [
+     "The traveller didn't say how they got from Kuala Lumpur to Singapore or from Singapore to Jakarta.",
+     "The traveller said part of the trip after Singapore is a blur, so there may be stops between Singapore and Jakarta that weren't mentioned."
+    ]
+   },
+   "ms": 2867,
+   "usd": 0.0142336
+  }
+ ]
+}
