@@ -1,0 +1,282 @@
+[
+  {
+    "id": 11,
+    "voice_note": "US; nicknames NOLA and SF; modes implied by verbs (drove, flew); decoys nice, Jordan (person)",
+    "script": "Okay so, um, Austin first, that's where my sister lives. [[pause 2]] Uh, then we drove to NOLA, like eight hours, which was, you know, nice enough with snacks. [[pause 5]] And after that, um, flew out to SF for the last few days so Jordan could show us his new place.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Austin",
+          "country": "US",
+          "region": "TX"
+        },
+        {
+          "name": "New Orleans",
+          "country": "US",
+          "region": "LA"
+        },
+        {
+          "name": "San Francisco",
+          "country": "US",
+          "region": "CA"
+        }
+      ],
+      "modes": [
+        "car",
+        "plane"
+      ]
+    }
+  },
+  {
+    "id": 12,
+    "voice_note": "Europe; city self-correction (München -> Vienna as start); local spellings München, Firenze; mode after place (by train); bus = car",
+    "script": "Right, so the trip, uh. We landed in München, er, sorry, no, we landed in Vienna, and München was second, by train. [[pause 3]] Um, from there, ah, overnight bus all the way down to Firenze. [[pause 6]] Yeah. I think that's it, yeah.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Vienna",
+          "country": "AT",
+          "region": null
+        },
+        {
+          "name": "Munich",
+          "country": "DE",
+          "region": null
+        },
+        {
+          "name": "Florence",
+          "country": "IT",
+          "region": null
+        }
+      ],
+      "modes": [
+        "train",
+        "car"
+      ]
+    }
+  },
+  {
+    "id": 13,
+    "voice_note": "Asia; mode self-correction (bullet train -> bus); mode before place (ferry over to); decoy most",
+    "script": "Uh, Seoul. Started there. Then Busan on the bullet train, wait, no, it was a bus actually, the train was sold out. [[pause 4]] And then, like, hopped the ferry over to Fukuoka, which, um, most people don't even know you can do, right?",
+    "truth": {
+      "stops": [
+        {
+          "name": "Seoul",
+          "country": "KR",
+          "region": null
+        },
+        {
+          "name": "Busan",
+          "country": "KR",
+          "region": null
+        },
+        {
+          "name": "Fukuoka",
+          "country": "JP",
+          "region": null
+        }
+      ],
+      "modes": [
+        "car",
+        "boat"
+      ]
+    }
+  },
+  {
+    "id": 14,
+    "voice_note": "Africa; nickname Joburg; first leg unspecified; second leg plane implied by verb after place; airline name contains a country",
+    "script": "So me and, uh, my buddy did Cape Town first, um, [[pause 5]] then we got up to Joburg somehow, honestly I don't even remember how, ha. [[pause 2]] And after Joburg, Nairobi. Flew Kenya Airways, it was, like, a four hour flight, er, maybe four and a half.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Cape Town",
+          "country": "ZA",
+          "region": null
+        },
+        {
+          "name": "Johannesburg",
+          "country": "ZA",
+          "region": null
+        },
+        {
+          "name": "Nairobi",
+          "country": "KE",
+          "region": null
+        }
+      ],
+      "modes": [
+        "unspecified",
+        "plane"
+      ]
+    }
+  },
+  {
+    "id": 15,
+    "voice_note": "South America; round trip ending at start; ferry = boat; return mode stated as 'same way, the ferry'; decoy orange",
+    "script": "Okay so it was a round trip out of Buenos Aires. [[pause 2]] We took the ferry across the river to Montevideo, um, super easy, had the best orange juice of my life there. [[pause 6]] And then, uh, came back the same way, the ferry I mean, back to Buenos Aires.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Buenos Aires",
+          "country": "AR",
+          "region": null
+        },
+        {
+          "name": "Montevideo",
+          "country": "UY",
+          "region": null
+        },
+        {
+          "name": "Buenos Aires",
+          "country": "AR",
+          "region": null
+        }
+      ],
+      "modes": [
+        "boat",
+        "boat"
+      ]
+    }
+  },
+  {
+    "id": 16,
+    "voice_note": "Canada; same-name disambiguation (London, Ontario not UK); Greyhound bus = car after place; Detroit mentioned as non-stop decoy; car implied by 'drove us'",
+    "script": "Um, Toronto. [[pause 1]] Er, then London, not the UK one, London, Ontario, by Greyhound bus. [[pause 3]] And then, ah, Windsor, right on the border with Detroit, my cousin picked us up from London and drove us there.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Toronto",
+          "country": "CA",
+          "region": null
+        },
+        {
+          "name": "London",
+          "country": "CA",
+          "region": null
+        },
+        {
+          "name": "Windsor",
+          "country": "CA",
+          "region": null
+        }
+      ],
+      "modes": [
+        "car",
+        "car"
+      ]
+    }
+  },
+  {
+    "id": 17,
+    "voice_note": "Mixed continent (Asia, Middle East, Europe); old/local names Bombay, Roma; mode self-correction (cruise -> flew)",
+    "script": "So, flew out of Bombay, well, Mumbai, my dad still calls it Bombay, to Dubai, um, for like four days. [[pause 5]] Then a cruise to, um, no, wait, that's wrong, we flew to Roma, the cruise was the year before. [[pause 2]] Yeah.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Mumbai",
+          "country": "IN",
+          "region": null
+        },
+        {
+          "name": "Dubai",
+          "country": "AE",
+          "region": null
+        },
+        {
+          "name": "Rome",
+          "country": "IT",
+          "region": null
+        }
+      ],
+      "modes": [
+        "plane",
+        "plane"
+      ]
+    }
+  },
+  {
+    "id": 18,
+    "voice_note": "US; same-name disambiguation (Springfield, Illinois not Missouri; Missouri also a state decoy); Amtrak = train before place; second leg unspecified; decoy phoenix (rising)",
+    "script": "Okay, so, um. We started off, no hold on. [[pause 2]] Saint Louis, yeah. Then hopped on Amtrak to Springfield, the Illinois one, not Missouri. [[pause 4]] Then, uh, Indianapolis. Came out of that week like a phoenix, honestly, ha.",
+    "truth": {
+      "stops": [
+        {
+          "name": "St. Louis",
+          "country": "US",
+          "region": "MO"
+        },
+        {
+          "name": "Springfield",
+          "country": "US",
+          "region": "IL"
+        },
+        {
+          "name": "Indianapolis",
+          "country": "US",
+          "region": "IN"
+        }
+      ],
+      "modes": [
+        "train",
+        "unspecified"
+      ]
+    }
+  },
+  {
+    "id": 19,
+    "voice_note": "Europe (UK); coach = car and boat both before place; decoy reading; cinema detail",
+    "script": "Um, so Edinburgh, I was reading a lot on that trip actually, [[pause 3]] uh, coach over to Glasgow, like an hour, hour and a bit, [[pause 6]] and then, um, boat across to Belfast, the big one with the, you know, the cinema on it.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Edinburgh",
+          "country": "GB",
+          "region": null
+        },
+        {
+          "name": "Glasgow",
+          "country": "GB",
+          "region": null
+        },
+        {
+          "name": "Belfast",
+          "country": "GB",
+          "region": null
+        }
+      ],
+      "modes": [
+        "car",
+        "boat"
+      ]
+    }
+  },
+  {
+    "id": 20,
+    "voice_note": "Asia; nickname KL; both legs unspecified; decoys split, mobile; repeated city mention (Jakarta twice)",
+    "script": "Kuala Lumpur, um, KL, that's where it started, then we, like, split up for a bit. [[pause 2]] I went down to Singapore, and, uh, my mobile died so [[pause 5]] honestly it's a blur. Then Jakarta, we met back up in Jakarta.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Kuala Lumpur",
+          "country": "MY",
+          "region": null
+        },
+        {
+          "name": "Singapore",
+          "country": "SG",
+          "region": null
+        },
+        {
+          "name": "Jakarta",
+          "country": "ID",
+          "region": null
+        }
+      ],
+      "modes": [
+        "unspecified",
+        "unspecified"
+      ]
+    }
+  }
+]

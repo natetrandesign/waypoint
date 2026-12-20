@@ -11,6 +11,7 @@ Live: https://waypoint-topaz-iota.vercel.app
 - **Phone first.** On a phone the trip and the video each take the whole screen, switched by two tabs. The add-a-stop field stays in reach while the list scrolls. Touch targets are 44 px or more.
 - **Look.** Printed-map feel: warm paper, a navy close to black as the primary, one pale yellow accent, small corners, rules instead of shadows, one spacing scale. In the film the globe hangs in a near-black sky with stars, and words sit on dark bands in the same colour.
 - **Stops and dates.** Search 24,000 cities, add them in order, give each an arrival date. Drag to reorder, or sort by date in one click. Search forgives one or two slips in spelling and knows common short names (NYC, München). Same-named US cities show their state.
+- **Plan by voice.** Tap the mic in the search bar and describe the trip the way you would tell a friend: "um, we started in Lisbon, took the train up to Porto, then flew to Barcelona". Filler words are dropped and pauses of up to 6 seconds are fine. Greyed-out examples show what to say. The stops and modes it heard are shown for checking before anything is added, and the words can be corrected by hand. Typing works too, for browsers without speech recognition.
 - **Mode per leg.** Plane, car, train or boat between each pair of stops. The first guess flies long hops and sea crossings, and keeps a road or rail trip on the ground for legs up to 1,600 km. A boat leg over land or a car leg over water gets a plain warning and still renders.
 - **Miles in the video.** The film counts the miles up leg by leg, then closes on the total with a split by mode. The editor only shows the distance of each leg.
 - **Terrain.** Shaded relief, contour lines, forest, dry land and snow painted over the country colours, plus lakes, rivers, main roads and state lines that fade in as the camera comes down.
@@ -48,9 +49,20 @@ The whole film is a pure function of time. `buildTimeline(trip)` lays out the se
 | Terrain shader and map detail loader | `src/scene/landMaterial.ts`, `detail.ts` |
 | Renderer and on-screen text | `src/scene/stage.ts`, `overlay.ts` |
 | Video export and its settings | `src/export/exportVideo.ts`, `settings.ts` |
-| Editor, preview, export dialog | `src/ui/` |
+| Voice: listening, reading a spoken trip, accuracy tests | `src/voice/` |
+| Editor, preview, export and voice dialogs | `src/ui/` |
 
-No backend, no account, no API key. The trip is saved in the browser's local storage and nothing leaves the device.
+No backend, no account, no API key. The trip is saved in the browser's local storage. The one thing that leaves the device is voice audio, and only when the mic is used: the browser's own speech recognition sends it to Google (Chrome) or Apple (Safari) to turn into text. Waypoint reads the text on the device with rules, against the same city list as the search (`src/voice/parse.ts`).
+
+### Voice accuracy
+
+`src/voice/accuracy.test.ts` scores two sets of ten spoken three-stop trips, each written blind by a separate agent: one the parser was fixed against, one held out. Each set is read as clean text and as whisper.cpp heard it when macOS voices spoke the scripts with real pauses. Regenerate the audio transcripts with:
+
+```bash
+python3 -I scripts/voice_sim_audio.py src/voice/fixtures/holdout-cases.json --model ggml-base.en.bin --out src/voice/fixtures/holdout-transcripts.json
+```
+
+Results on 2026-12-20 (perfect trips, out of 10): tuned set 10 as text and 7 from audio. Held-out set 5 as text before two logic fixes and 6 after, 2 from audio. Most audio misses are cities the recogniser misheard. The held-out number is the honest one.
 
 ## Known limits
 
@@ -68,6 +80,9 @@ No backend, no account, no API key. The trip is saved in the browser's local sto
 - Same-named cities outside the US, UK and a few other countries have no region to tell them apart.
 - The phone layout is checked at 375 by 812 in desktop Chrome only. No real iPhone or Safari run yet.
 - The main bundle is about 2 MB before gzip. The exporter is not lazy loaded yet.
+- Voice planning reads speech with rules, not a language model. On trips phrased in ways it was not tuned on it got 5 or 6 of 10 exactly right as text. It misses nicknames it does not know (Joburg), Canadian provinces as hints ("London, Ontario"), and places named in passing ("on the border with Detroit"). Everything it hears is shown for checking first.
+- Voice needs Chrome or Safari. Firefox and the Claude desktop app's browser have no working speech recognition, so the panel offers typing there. It has not been tried with a real voice on a real phone yet.
+- Dates are not read from speech yet.
 - Not yet tested with real users. See `PROJECT-BRIEF.md` for what is verified and what is not.
 
 ## Map data

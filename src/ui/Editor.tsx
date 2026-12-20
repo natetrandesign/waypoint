@@ -10,9 +10,10 @@ import {
   useSensors,
 } from '@dnd-kit/core'
 import { restrictToVerticalAxis } from './restrictToVerticalAxis'
+import { VoiceDialog } from './VoiceDialog'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { CarFront, GripVertical, Plane, Sailboat, Search, TrainFront, Trash2 } from 'lucide-react'
+import { CarFront, GripVertical, Mic, Plane, Sailboat, Search, TrainFront, Trash2 } from 'lucide-react'
 import { toUnit } from '../geo/math'
 import { type City, loadCities, placeLine, searchCities, waterShare } from '../geo/places'
 import {
@@ -125,7 +126,7 @@ function StopItem({ stop, index, next, dispatch }: { stop: Stop; index: number; 
   )
 }
 
-function PlaceSearch({ dispatch, autoFocus, count }: { dispatch: Dispatch<TripAction>; autoFocus: boolean; count: number }) {
+function PlaceSearch({ dispatch, autoFocus, count, onVoice }: { dispatch: Dispatch<TripAction>; autoFocus: boolean; count: number; onVoice: () => void }) {
   const [query, setQuery] = useState('')
   const [cities, setCities] = useState<City[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -185,6 +186,9 @@ function PlaceSearch({ dispatch, autoFocus, count }: { dispatch: Dispatch<TripAc
             } else if (e.key === 'Escape') setQuery('')
           }}
         />
+        <button className="search-voice" onClick={onVoice} aria-label="Plan the route by voice" title="Plan the route by voice">
+          <Mic size={18} strokeWidth={2} aria-hidden />
+        </button>
       </div>
       {/* The new stop joins the end of the list, which can be off screen, so say it here too. */}
       <p className={added && !query ? 'search-added' : 'visually-hidden'} role="status">
@@ -227,6 +231,7 @@ function PlaceSearch({ dispatch, autoFocus, count }: { dispatch: Dispatch<TripAc
 export function Editor({ trip, dispatch }: Props) {
   const titleId = useId()
   const [confirmingClear, setConfirmingClear] = useState(false)
+  const [voice, setVoice] = useState(false)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -268,15 +273,22 @@ export function Editor({ trip, dispatch }: Props) {
           />
         </div>
       )}
-      <PlaceSearch dispatch={dispatch} autoFocus={trip.stops.length === 0} count={trip.stops.length} />
+      <PlaceSearch dispatch={dispatch} autoFocus={trip.stops.length === 0} count={trip.stops.length} onVoice={() => setVoice(true)} />
+      {voice && <VoiceDialog stops={trip.stops} dispatch={dispatch} onClose={() => setVoice(false)} />}
 
       {trip.stops.length === 0 ? (
         <div className="empty">
           <h2>Where did the trip start?</h2>
-          <p>Search for your first stop above, then add the next ones in the order you went. Or look at a finished one first.</p>
-          <button className="button button-soft" onClick={() => dispatch({ type: 'replace', trip: SAMPLE_TRIP })}>
-            Load the sample trip
-          </button>
+          <p>Search for your first stop above and add the rest in the order you went. Or say the whole route out loud.</p>
+          <div className="empty-actions">
+            <button className="button button-primary" onClick={() => setVoice(true)}>
+              <Mic size={18} strokeWidth={2.2} aria-hidden />
+              Say your route
+            </button>
+            <button className="button button-soft" onClick={() => dispatch({ type: 'replace', trip: SAMPLE_TRIP })}>
+              Try the sample
+            </button>
+          </div>
         </div>
       ) : (
         <>

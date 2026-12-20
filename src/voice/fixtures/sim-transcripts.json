@@ -1,0 +1,72 @@
+[
+  {
+    "id": 1,
+    "voice": "Eddy (English (US))",
+    "rate": 180,
+    "seconds": 20.5,
+    "transcript": "So, um, we started in it, and uh... Took the Amtrak train up to Boston, which was, like, so nice, and then from there we, uh, drove to, uh, Portland. Portland, Maine, I mean, not Oregon, you know."
+  },
+  {
+    "id": 2,
+    "voice": "Flo (English (US))",
+    "rate": 175,
+    "seconds": 24.5,
+    "transcript": "Okay, so, uh, we started off in Paris and, um... Then we went to Lyon, no wait, er, it was Dijian, yeah, Dijian, by train. And then after that, like, we got a bus to Geneva? Yeah, Geneva was the most fun part, honestly."
+  },
+  {
+    "id": 3,
+    "voice": "Daniel",
+    "rate": 170,
+    "seconds": 20.4,
+    "transcript": "Um, so we were in Saigon first, ah, for like 5 days, and then... Ah, what was next? Oh right, the nang, and from the nangui, um, hopped on a flight to Hanoi, my mobile phone died the whole time, it was a mess."
+  },
+  {
+    "id": 4,
+    "voice": "Karen",
+    "rate": 185,
+    "seconds": 21.7,
+    "transcript": "So, uh, we started in Lima, and um, we got to Cusco by plane, which, like, the altitude, oh my god. And then, uh, from Cusco we took the train, uh, the train out to um, Puno, you hear, Puno, by Lake de Ticaca."
+  },
+  {
+    "id": 5,
+    "voice": "Reed (English (US))",
+    "rate": 195,
+    "seconds": 18.2,
+    "transcript": "Okay, so, um, home base was Sydney, right? And we, uh, drove down the Canberra, which was, like, kind of boring, honestly. And then, uh, we drove all the way back to Sydney. Long weekend, you know."
+  },
+  {
+    "id": 6,
+    "voice": "Moira",
+    "rate": 170,
+    "seconds": 18.9,
+    "transcript": "So this was a big one. We flew from a Los Angeles to Tokyo. And then, after Tokyo we flew to Umm, London. I was reading on the train a lot in Tokyo, like the whole time."
+  },
+  {
+    "id": 7,
+    "voice": "Aman",
+    "rate": 175,
+    "seconds": 13.9,
+    "transcript": "So are we U.M., we flew into Vegas from Denver, I think, yeah Denver, and then. We rented a car and drove to Phoenix, like the desert was nice you know super hot though."
+  },
+  {
+    "id": 8,
+    "voice": "Flo (English (UK))",
+    "rate": 165,
+    "seconds": 24.7,
+    "transcript": "So Stockholm first, um, then we took the overnight cruise over to Helsinki, which was, like, wild. And then, uh, hopped on the ferry to, um... Tannin. Yeah. Estonia, you know, the old town was super cute."
+  },
+  {
+    "id": 9,
+    "voice": "Kathy",
+    "rate": 180,
+    "seconds": 16.5,
+    "transcript": "So, like, we started in Liso, um, Lisbon, you know, and then ah, got to Puerto by train, I was ah, reading the whole way. And after Puerto we um, ended up in Madrid, that part was a blur, honestly."
+  },
+  {
+    "id": 10,
+    "voice": "Reed (English (UK))",
+    "rate": 190,
+    "seconds": 19.9,
+    "transcript": "Okay, so I started in Philly, and then took a bus, uh, a coach thing to, um, Cambridge, like the one near Boston, not England. And then, uh, I think we took a boat, no wait, we flew, we flew to Chicago."
+  }
+]

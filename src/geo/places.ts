@@ -83,7 +83,7 @@ type CityRow = [string, string, number, number, number, string?]
 let cityCache: City[] | null = null
 let normCache: string[] | null = null
 
-const normalizeName = (s: string) =>
+export const normalizeName = (s: string) =>
   s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -167,7 +167,7 @@ const ALIASES: Record<string, string> = {
   moskva: 'moscow',
   kobenhavn: 'copenhagen',
   bruxelles: 'brussels',
-  geneve: 'geneva',
+  geneva: 'geneve',
   sevilla: 'seville',
   saigon: 'ho chi minh city',
   bombay: 'mumbai',

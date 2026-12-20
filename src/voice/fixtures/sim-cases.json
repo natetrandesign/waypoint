@@ -1,0 +1,282 @@
+[
+  {
+    "id": 1,
+    "voice_note": "US: nickname NYC, disambiguated Portland Maine, train then implied car (drove), trick word 'nice'",
+    "script": "So um, we started in NYC, and uh [[pause 2]] took the Amtrak train up to Boston, which was, like, so nice, and then from there we, uh, drove to, ah, Portland. [[pause 3]] Portland, Maine, I mean, not Oregon, you know.",
+    "truth": {
+      "stops": [
+        {
+          "name": "New York City",
+          "country": "US",
+          "region": "NY"
+        },
+        {
+          "name": "Boston",
+          "country": "US",
+          "region": "MA"
+        },
+        {
+          "name": "Portland",
+          "country": "US",
+          "region": "ME"
+        }
+      ],
+      "modes": [
+        "train",
+        "car"
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "voice_note": "Europe: self-correction Lyon->Dijon, mode after place ('Dijon, by train'), bus counts as car, trick 'most fun'",
+    "script": "Okay so, uh, we started off in Paris, and um [[pause 5]] then we went to Lyon, no wait, er, it was Dijon, yeah, Dijon, by train. And then after that, like, we got a bus to Geneva? [[pause 2]] Yeah. Geneva was the most fun part, honestly.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Paris",
+          "country": "FR",
+          "region": null
+        },
+        {
+          "name": "Dijon",
+          "country": "FR",
+          "region": null
+        },
+        {
+          "name": "Geneva",
+          "country": "CH",
+          "region": null
+        }
+      ],
+      "modes": [
+        "train",
+        "car"
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "voice_note": "Asia: nickname Saigon, first leg unspecified, 'hopped on a flight', trick words 'five days' and 'mobile phone'",
+    "script": "Um, so we were in Saigon first, ah, for like five days, and then [[pause 5]] uh, what was next, oh right, Da Nang, and from Da Nang we, um, hopped on a flight to Hanoi. My mobile phone died the whole time, it was a mess.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Ho Chi Minh City",
+          "country": "VN",
+          "region": null
+        },
+        {
+          "name": "Da Nang",
+          "country": "VN",
+          "region": null
+        },
+        {
+          "name": "Hanoi",
+          "country": "VN",
+          "region": null
+        }
+      ],
+      "modes": [
+        "unspecified",
+        "plane"
+      ]
+    }
+  },
+  {
+    "id": 4,
+    "voice_note": "Latin America: mode after place ('got to Cusco by plane'), stuttered train, 6s pause, non-city 'Lake Titicaca'",
+    "script": "So, uh, we started in Lima, and um, we got to Cusco by plane, which, like, the altitude, oh my god. [[pause 6]] And then, er, from Cusco we took the train, er, the train out to... um, Puno? Yeah, Puno, by Lake Titicaca.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Lima",
+          "country": "PE",
+          "region": null
+        },
+        {
+          "name": "Cusco",
+          "country": "PE",
+          "region": null
+        },
+        {
+          "name": "Puno",
+          "country": "PE",
+          "region": null
+        }
+      ],
+      "modes": [
+        "plane",
+        "train"
+      ]
+    }
+  },
+  {
+    "id": 5,
+    "voice_note": "Australia: round trip Sydney-Canberra-Sydney, both legs implied by 'drove', trick 'long weekend'",
+    "script": "Okay so, um, home base was Sydney, right, and we, uh, drove down to Canberra, which was, like, kind of boring honestly, [[pause 3]] and then, ah, we drove all the way back to Sydney. [[pause 2]] Long weekend, you know.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Sydney",
+          "country": "AU",
+          "region": null
+        },
+        {
+          "name": "Canberra",
+          "country": "AU",
+          "region": null
+        },
+        {
+          "name": "Sydney",
+          "country": "AU",
+          "region": null
+        }
+      ],
+      "modes": [
+        "car",
+        "car"
+      ]
+    }
+  },
+  {
+    "id": 6,
+    "voice_note": "Mixed continents US-Asia-Europe: 'flew from X to Y' and mode-before-place 'flew to London', trick 'reading on the train'",
+    "script": "Um, so this was a big one. We flew from, uh, Los Angeles to Tokyo, [[pause 5]] and then, ah, after Tokyo we flew to, um, London. I was reading on the train a lot in Tokyo, like, the whole time.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Los Angeles",
+          "country": "US",
+          "region": "CA"
+        },
+        {
+          "name": "Tokyo",
+          "country": "JP",
+          "region": null
+        },
+        {
+          "name": "London",
+          "country": "GB",
+          "region": null
+        }
+      ],
+      "modes": [
+        "plane",
+        "plane"
+      ]
+    }
+  },
+  {
+    "id": 7,
+    "voice_note": "US: nickname Vegas, origin spoken after destination ('flew into Vegas from Denver'), rented car + drove, trick 'nice'",
+    "script": "So uh, we, um, we flew into Vegas from Denver, I think? Yeah, Denver. And then, uh [[pause 4]] we rented a car and drove to Phoenix. Like, the desert was nice, you know, super hot though.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Denver",
+          "country": "US",
+          "region": "CO"
+        },
+        {
+          "name": "Las Vegas",
+          "country": "US",
+          "region": "NV"
+        },
+        {
+          "name": "Phoenix",
+          "country": "US",
+          "region": "AZ"
+        }
+      ],
+      "modes": [
+        "plane",
+        "car"
+      ]
+    }
+  },
+  {
+    "id": 8,
+    "voice_note": "Europe/Nordic: both legs by boat ('overnight cruise', 'hopped on the ferry'), 6s pause before final city",
+    "script": "Uh, so Stockholm first, um, then we took the overnight cruise over to Helsinki, which was, like, wild, [[pause 2]] and then, er, hopped on the ferry to, um... [[pause 6]] Tallinn. Yeah. Estonia, you know, the old town was super cute.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Stockholm",
+          "country": "SE",
+          "region": null
+        },
+        {
+          "name": "Helsinki",
+          "country": "FI",
+          "region": null
+        },
+        {
+          "name": "Tallinn",
+          "country": "EE",
+          "region": null
+        }
+      ],
+      "modes": [
+        "boat",
+        "boat"
+      ]
+    }
+  },
+  {
+    "id": 9,
+    "voice_note": "Europe: local form 'Lisboa' restated as Lisbon, mode after place ('got to Porto by train'), second leg unspecified, trick 'reading'",
+    "script": "So, like, we started in Lisboa, um, Lisbon, you know, and then, ah, got to Porto by train, I was, uh, reading the whole way. [[pause 3]] And after Porto we, um, ended up in Madrid. That part was a blur, honestly.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Lisbon",
+          "country": "PT",
+          "region": null
+        },
+        {
+          "name": "Porto",
+          "country": "PT",
+          "region": null
+        },
+        {
+          "name": "Madrid",
+          "country": "ES",
+          "region": null
+        }
+      ],
+      "modes": [
+        "train",
+        "unspecified"
+      ]
+    }
+  },
+  {
+    "id": 10,
+    "voice_note": "US: nickname Philly, Cambridge disambiguated 'near Boston, not England', coach counts as car, mode self-correction boat->flew",
+    "script": "Um, okay, so I, uh, started in Philly, and then took a bus, er, a coach thing to, um, Cambridge, like the one near Boston, not England, [[pause 4]] and then, ah, I think we took a boat, no wait, we flew, we flew to Chicago.",
+    "truth": {
+      "stops": [
+        {
+          "name": "Philadelphia",
+          "country": "US",
+          "region": "PA"
+        },
+        {
+          "name": "Cambridge",
+          "country": "US",
+          "region": "MA"
+        },
+        {
+          "name": "Chicago",
+          "country": "US",
+          "region": "IL"
+        }
+      ],
+      "modes": [
+        "car",
+        "plane"
+      ]
+    }
+  }
+]
