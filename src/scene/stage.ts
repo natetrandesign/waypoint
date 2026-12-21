@@ -46,6 +46,9 @@ import { type VehicleSet, buildVehicles } from './vehicles'
 
 const ROUTE_POINTS = 160
 const CLOUD_COUNT = 420
+const CITY_DOT_RADIUS = 0.0011
+/** Below this camera distance the city dots start to shrink. */
+const CITY_DOT_FULL_DIST = 0.3
 const V = (v: Vec3) => new Vector3(v[0], v[1], v[2])
 
 const HAZE_VERTEX = /* glsl */ `
@@ -203,6 +206,7 @@ export class Stage {
   private readonly graticule: LineSegments<BufferGeometry, LineBasicMaterial>
   private cityDots: InstancedMesh | null = null
   private cityDotSource: Vec3[] | null = null
+  private cityDotScale = 1
   private readonly cityDotMaterial = new MeshBasicMaterial({ transparent: true, opacity: 0.9 })
   private routes: RouteLine[] = []
   private pins: Group[] = []
@@ -391,19 +395,34 @@ export class Stage {
       this.scene.remove(this.cityDots)
       this.cityDots.dispose()
     }
-    const mesh = new InstancedMesh(new CircleGeometry(0.0011, 10), this.cityDotMaterial, dots.length)
+    const mesh = new InstancedMesh(new CircleGeometry(CITY_DOT_RADIUS, 32), this.cityDotMaterial, dots.length)
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage)
+    this.cityDots = mesh
+    this.cityDotScale = 0
+    this.scene.add(mesh)
+    this.scaleCityDots(1)
+  }
+
+  /**
+   * The dots are sized for the whole-globe shots. Close in, a fixed size would swell into a blob bigger
+   * than the stop pin, so they shrink with the camera distance to stay a small point on the map.
+   */
+  private scaleCityDots(scale: number): void {
+    const mesh = this.cityDots
+    const dots = this.cityDotSource
+    if (!mesh || !dots || Math.abs(scale - this.cityDotScale) < 0.01 * this.cityDotScale) return
+    this.cityDotScale = scale
     const m = new Matrix4()
     const q = new Quaternion()
     const forward = new Vector3(0, 0, 1)
-    const one = new Vector3(1, 1, 1)
+    const size = new Vector3(scale, scale, scale)
     dots.forEach((d, i) => {
       const dir = V(d)
       q.setFromUnitVectors(forward, dir)
-      m.compose(dir.clone().multiplyScalar(1.0006), q, one)
+      m.compose(dir.clone().multiplyScalar(1.0006), q, size)
       mesh.setMatrixAt(i, m)
     })
-    this.cityDots = mesh
-    this.scene.add(mesh)
+    mesh.instanceMatrix.needsUpdate = true
   }
 
   private buildClouds(): InstancedMesh {
@@ -562,6 +581,7 @@ export class Stage {
 
     // Small detail fades in as the camera comes down, so the whole-globe shots stay clean.
     const closeness = clamp((Math.log(1.5) - Math.log(dist)) / (Math.log(1.5) - Math.log(0.22)), 0, 1)
+    this.scaleCityDots(Math.min(1, dist / CITY_DOT_FULL_DIST))
     const sunDir = this.sun.position.clone().sub(anchor).normalize()
     this.landMaterial.uniforms.sunDir.value.copy(sunDir)
     this.ocean.material.uniforms.sunDir.value.copy(sunDir)

@@ -136,6 +136,10 @@ export interface Timeline {
 }
 
 const GLOBE_DIST = 3.3
+/** How much further out the opening shot sits than a normal stop shot. */
+const OPENING_WIDEN = 3
+/** Seconds before the dive ends that the first pin pops and its name card starts to fade in. */
+const OPENING_LEAD = 0.6
 const MODE_SPEED: Record<Mode, number> = { plane: 1, train: 0.7, car: 0.55, boat: 0.35 }
 
 function legCamera(mode: Mode, angle: number, tuning: Tuning): Camera {
@@ -187,7 +191,10 @@ export function buildTimeline(trip: Trip, tuning: Tuning = DEFAULT_TUNING): Time
   const stopCams: Camera[] = stops.map((_, k) => {
     const near = Math.min(k > 0 ? legs[k - 1].angle : Infinity, k < n - 1 ? legs[k].angle : Infinity)
     const base = Number.isFinite(near) ? near * 0.9 : 0.2
-    return { dist: clamp(base, 0.035, 0.34) * tuning.stopZoom, pitch: tuning.stopPitch, fov: 38, yaw: 0 }
+    // The dive lands on a wider shot of the first stop than the others get. It is the first place the
+    // viewer sees, so it should read as a stretch of coast or country, not a tight crop of coarse coastline.
+    const dist = k === 0 ? clamp(base * OPENING_WIDEN, 0.1, 0.4) : clamp(base, 0.035, 0.34)
+    return { dist: dist * tuning.stopZoom, pitch: tuning.stopPitch, fov: 38, yaw: 0 }
   })
 
   const segments: Segment[] = []
@@ -236,9 +243,11 @@ export function sampleTimeline(tl: Timeline, time: number): FrameState {
   const legProgress = tl.legs.map(() => 0)
   const stopReveal = tl.stops.map(() => 0)
   for (const s of tl.segments) {
-    if (s.t0 > t) break
+    // The first pin pops while the dive is still settling, so the place is marked the moment the camera lands.
+    const start = s.kind === 'hold' && s.index === 0 ? s.t0 - OPENING_LEAD : s.t0
+    if (start > t) break
     if (s.kind === 'leg') legProgress[s.index] = s === seg ? easeInOutCubic(tau) : 1
-    if (s.kind === 'hold') stopReveal[s.index] = easeOutBack((t - s.t0) / 0.55)
+    if (s.kind === 'hold') stopReveal[s.index] = easeOutBack((t - start) / 0.55)
   }
 
   const state: FrameState = {
@@ -267,6 +276,9 @@ export function sampleTimeline(tl: Timeline, time: number): FrameState {
     state.titleAlpha = smoothstep(0, 0.14, tau) * (1 - smoothstep(0.5, 0.72, tau))
     state.speed = Math.sin(Math.PI * dive) * 0.85
     state.cam.fov += state.speed * tl.tuning.fovKick * 0.6
+    // The first stop's name arrives with its pin, after the title has gone.
+    const cardIn = smoothstep(span - OPENING_LEAD, span, local)
+    if (cardIn > 0) state.card = { stop: 0, alpha: cardIn }
   } else if (seg.kind === 'hold') {
     const k = seg.index
     const turn = signedAngle(tl.headingIn[k], tl.headingOut[k], tl.stops[k])
@@ -274,7 +286,9 @@ export function sampleTimeline(tl: Timeline, time: number): FrameState {
     state.heading = rotateAround(tl.headingIn[k], tl.stops[k], turn * easeInOutCubic(tau))
     state.cam = tl.stopCams[k]
     const fadeOut = k === n - 1 ? 1 : 1 - smoothstep(span - 0.35, span, local)
-    state.card = { stop: k, alpha: smoothstep(0.1, 0.5, local) * fadeOut }
+    // The first card is already up from the end of the dive. The others fade in on arrival.
+    const fadeIn = k === 0 ? 1 : smoothstep(0.1, 0.5, local)
+    state.card = { stop: k, alpha: fadeIn * fadeOut }
   } else if (seg.kind === 'leg') {
     const leg = tl.legs[seg.index]
     const e = easeInOutCubic(tau)
