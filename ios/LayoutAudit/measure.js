@@ -55,6 +55,29 @@ for (const e of root.querySelectorAll('*')) {
   words.push({ text: (e.value || e.placeholder || e.textContent).trim().slice(0, 28), size: parseFloat(c.fontSize), bold: parseFloat(c.fontWeight) >= 700, color: [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3), x: q.x, y: q.y, w: q.width, h: q.height })
 }
 
+// Corners are one of Apple's three shapes: a capsule, a panel's fixed 24, or concentric, which is the panel's corner less
+// the space between the two, and never under 8. The film and notices are content, not panels.
+const painted = (c) => c.backgroundColor !== 'rgba(0, 0, 0, 0)' && !/\/ 0\)$/.test(c.backgroundColor)
+const corner = (e) => {
+  const c = getComputedStyle(e), b = e.getBoundingClientRect(), r = parseFloat(c.borderTopLeftRadius)
+  return r > 0 && painted(c) && b.width ? { r, b, capsule: r >= Math.min(b.width, b.height) / 2 - 0.5 } : null
+}
+for (const e of [root, ...root.querySelectorAll('*')]) {
+  const own = shown(e) && corner(e)
+  if (!own || own.capsule) continue
+  let up = e.parentElement, outer = null
+  while (up && root.contains(up) && !(outer = corner(up))) up = up.parentElement
+  if (!outer) {
+    if (own.r !== 24 && !e.matches('.preview-frame, .notice')) problems.push(`${name(e)} has a ${own.r} corner, a panel has 24`)
+    continue
+  }
+  // In a list that has been scrolled, the space to the panel's edge is wherever the scroll stopped.
+  if (up.scrollHeight > up.clientHeight + 1) continue
+  const space = Math.min(own.b.left - outer.b.left, own.b.top - outer.b.top, outer.b.right - own.b.right, outer.b.bottom - own.b.bottom)
+  const want = Math.max(8, outer.r - space)
+  if (Math.abs(own.r - want) > 0.6) problems.push(`${name(e)} has a ${own.r} corner, ${space.toFixed(1)} inside a ${outer.r} one, so it needs ${want.toFixed(1)}`)
+}
+
 // The map is behind every screen but the video.
 const map = document.querySelector('.hero-canvas') || document.querySelector('.app:not([data-view=video]) .preview-canvas')
 if (map) {

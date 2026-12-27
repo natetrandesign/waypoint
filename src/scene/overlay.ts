@@ -11,6 +11,10 @@ export const DISPLAY = '"Piazzolla Variable"'
 export const DISPLAY_WEIGHT = 750
 export const SANS = '"Archivo Variable"'
 
+// Corners in 1080 x 1920 units. A label sits 36 inside its card, so its corner is the card's less 36 and the two share a centre.
+const CARD_CORNER = 44
+const LABEL_CORNER = CARD_CORNER - 36
+
 export interface ScreenPoint {
   x: number
   y: number
@@ -115,7 +119,7 @@ function pill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   const left = align === 'center' ? x - width / 2 : x
   ctx.fillStyle = css(p.pill)
   ctx.beginPath()
-  ctx.roundRect(left, y, width, height, height / 2)
+  ctx.roundRect(left, y, width, height, LABEL_CORNER * k)
   ctx.fill()
   ctx.fillStyle = css(p.pillText)
   ctx.textAlign = 'left'
@@ -162,7 +166,7 @@ function glass(ctx: CanvasRenderingContext2D, frost: HTMLCanvasElement, w: numbe
   const sy = frost.height / h
   ctx.save()
   ctx.beginPath()
-  ctx.roundRect(x, y, gw, gh, 44 * k)
+  ctx.roundRect(x, y, gw, gh, CARD_CORNER * k)
   ctx.clip()
   ctx.globalAlpha = alpha
   ctx.imageSmoothingEnabled = true
@@ -174,7 +178,7 @@ function glass(ctx: CanvasRenderingContext2D, frost: HTMLCanvasElement, w: numbe
   ctx.lineWidth = 4 * k
   ctx.strokeStyle = css(p.glass, 0.6)
   ctx.beginPath()
-  ctx.roundRect(x, y, gw, gh, 44 * k)
+  ctx.roundRect(x, y, gw, gh, CARD_CORNER * k)
   ctx.stroke()
   ctx.restore()
 }
@@ -309,7 +313,7 @@ export function drawOverlay(
       ctx.stroke()
       ctx.fillStyle = css(p.accent)
       ctx.beginPath()
-      ctx.roundRect(tx, ty, tagWidth, 60 * k, 30 * k)
+      ctx.roundRect(tx, ty, tagWidth, 60 * k, LABEL_CORNER * k)
       ctx.fill()
       ctx.fillStyle = css(p.ink)
       ctx.textAlign = 'left'
@@ -447,9 +451,7 @@ export function drawOverlay(
       ctx.textBaseline = 'middle'
       items.forEach((text, i) => {
         ctx.fillStyle = css(p.glassText, MODE_SHADE[i])
-        ctx.beginPath()
-        ctx.arc(lx + dot / 2, 1520 * k, dot / 2, 0, Math.PI * 2)
-        ctx.fill()
+        ctx.fillRect(lx, 1510 * k, dot, dot)
         ctx.fillStyle = css(p.glassMuted)
         ctx.fillText(text, lx + dot + 12 * k, 1522 * k)
         lx += widths[i] + spacing

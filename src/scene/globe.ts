@@ -43,10 +43,26 @@ function subdivide(a: P2, b: P2, c: P2, out: number[]): void {
   }
 }
 
+/**
+ * An outline that crosses the date line jumps from 180 to -180. Left alone, that jump becomes a strip of land right
+ * round the globe, so the longitudes are carried on past 180 instead. A ring that goes round a pole never comes back
+ * to where it started, and is left as it is.
+ */
+function acrossDateLine(ring: number[][]): number[][] {
+  let turn = 0
+  const carried = ring.map(([lon, lat], i) => {
+    const step = i > 0 ? lon - ring[i - 1][0] : 0
+    if (step > 180) turn -= 360
+    else if (step < -180) turn += 360
+    return [lon + turn, lat]
+  })
+  return turn === 0 ? carried : ring
+}
+
 export function triangulatePolygon(rings: number[][][], out: number[]): void {
   const flat: number[] = []
   const holes: number[] = []
-  rings.forEach((ring, i) => {
+  rings.map(acrossDateLine).forEach((ring, i) => {
     if (i > 0) holes.push(flat.length / 2)
     // GeoJSON rings repeat the first point at the end. earcut wants it once.
     for (let j = 0; j < ring.length - 1; j++) flat.push(ring[j][0], ring[j][1])

@@ -38,7 +38,7 @@ Rules:
 
 - One accent. Lime means "the route" and "the thing you chose". Text is never lime: lime is a fill with navy on it.
 - No pure white and no pure black.
-- Text on the film is navy and sits on a frosted card: the picture behind it blurred, under a pale tint, with a thin bright edge. Cards are only as big as their words. Pills on a card are navy with light text. Measured contrast of the smallest text on a card is 5.5 to 1 or better on the sample trip.
+- Text on the film is navy and sits on a frosted card: the picture behind it blurred, under a pale tint, with a thin bright edge. Cards are only as big as their words. Labels on a card are navy with light text. Measured contrast of the smallest text on a card is 5.5 to 1 or better on the sample trip.
 - While a leg plays, the rest of that leg is drawn as a faint lime line and a beam of light with a turning marker and ground rings stands on the destination, so the eye can see where the vehicle is going.
 - Stop names on the closing map have a dark outline, because they sit on the map itself.
 - The sea is shaded by the sun with a soft glint. The land is lit at two sizes of slope, valleys are shaded, and fine creases appear near the camera. Nothing dark is laid over the middle of the frame.
@@ -62,7 +62,11 @@ An 8 point grid: 8, 16, 24, 32 px (`--g1` to `--g4`). Every padding, gap and mar
 ## Shape and depth
 
 - Three layers and no more: the map, glass on the map, and controls on the glass. Glass never sits on glass, except a dialog over a dimmed screen.
-- Panels and dialogs have 24 px corners, fields inside them 16 px, controls are pills.
+- **Corners follow Apple's three shapes.** Nested corners share a centre, so nothing looks pinched or flared.
+  - Fixed: a panel or dialog has a 24 px corner. A card in the film has 44 units.
+  - Concentric: what is inside has the panel's corner less the space between them. 16 px in gives 8 px, 8 px in gives 16 px, and it never goes under 8 px. A label in a film card is 36 units in, so it has 8 units.
+  - Capsule: only a control that stands alone on the map (search, the tabs, Export), and thin things such as sliders. Never a button inside a panel.
+  - Sources: [Adopting Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass), [Get to know the new design system](https://developer.apple.com/videos/play/wwdc2025/356/).
 - Stops have no cards. They share one panel, and space does the grouping inside it.
 - Light comes from the picture. `--light` is measured from the map, and on Video the film's own colours spill out behind it. There are no decorative gradients.
 - When the system asks for less transparency, or the browser cannot blur, the glass becomes solid.
@@ -106,7 +110,7 @@ Tunable values live in `DEFAULT_TUNING` in `src/scene/timeline.ts` and can be ch
 | --- | --- |
 | Line of stops | One numbered pin for each stop, joined by a line that carries the transport icon. One stop is open at a time, and a new stop opens itself. The line always runs down the page and the stop opens in place. |
 | Open stop | Name, country, transport for the way on, Earlier and Later to change the order, remove. Moving a stop is announced to screen readers and keeps keyboard focus |
-| Mode picker | Four radio buttons shown as round pictograms only. The chosen one is lime. Each has a hidden name for screen readers and a tooltip |
+| Mode picker | Four radio buttons shown as pictograms only. The chosen one is lime. Each has a hidden name for screen readers and a tooltip |
 | Place search | Combobox with arrow key selection. Enter adds the top result |
 | Preview | Play or pause, restart, scrubber, timecode, clip length slider |
 | Export dialog | Ready, running with progress and cancel, done with playback, error. On a phone that can share files, done leads with Share and Download comes second. Clip length is set on the preview, not here |
@@ -117,7 +121,7 @@ Tunable values live in `DEFAULT_TUNING` in `src/scene/timeline.ts` and can be ch
 - [ ] Every text block on the film is readable over both land and sea
 - [ ] Nothing on the film sits in the top 12% or bottom 15% where Instagram draws its own interface
 - [ ] No two neighbouring legs use the same camera side
-- [ ] `ios/audit.sh` passes: four type sizes, 8 point spacing, 44 px touch targets, safe areas, and text contrast measured on the real pixels (4.5 to 1, or 3 to 1 for large text)
+- [ ] `ios/audit.sh` passes: four type sizes, 8 point spacing, 44 px touch targets, safe areas, concentric corners, and text contrast measured on the real pixels (4.5 to 1, or 3 to 1 for large text)
 - [ ] Tab order in the editor follows the visual order
 - [ ] No emoji, no arrows used as decoration
 

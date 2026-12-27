@@ -134,6 +134,39 @@ final class InteractionAudit: XCTestCase {
         keep("export-share")
     }
 
+    /// A trip made only of flights, from the first search to a saved file.
+    func testFlightPathFromSearchToSavedVideo() {
+        let search = page.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.textField, .searchField, .comboBox].map(\.rawValue))).firstMatch
+        see(search, "No search field")
+        for (city, land) in [("New York", "United States"), ("Reykjav", "Iceland"), ("Paris", "France"), ("Cairo", "Egypt")] {
+            search.tap(); search.typeText(city)
+            let hit = page.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", city, land)).firstMatch
+            see(hit, "No match listed for \(city)")
+            hit.tap()
+            see(text("Added \(city)"), "\(city) was not added")
+        }
+        see(text("4 stops"), "The route does not say 4 stops")
+        // iOS explains its keyboard once on a new phone. Then a tap on the map puts the keyboard away.
+        let tip = app.buttons["Continue"]
+        if tip.exists { tip.tap() }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+        XCTAssert(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Tapping the map did not put the keyboard away")
+        sleep(3); keep("flight-route")
+        tab("Cities").tap(); sleep(1); keep("flight-cities")
+        tab("Video").tap()
+        see(button("Pause"), "The video did not start by itself", 10)
+        for i in 1...4 { sleep(5); keep("flight-film-\(i)") }
+        button("Export").tap()
+        see(text("long, about"), "The export sheet did not open")
+        sleep(1); keep("flight-export")
+        page.buttons.matching(NSPredicate(format: "label == 'Export'")).allElementsBoundByIndex.last!.tap()
+        see(text("Your video is ready"), "The video never finished", 300)
+        sleep(1); keep("flight-done")
+        page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Download video'")).firstMatch.tap()
+        XCTAssert(app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].waitForExistence(timeout: 15) || app.buttons["Save"].waitForExistence(timeout: 5), "The place to save the video did not open")
+        keep("flight-save")
+    }
+
     func testTurningThePhoneKeepsThePlace() {
         sample()
         tab("Cities").tap()
