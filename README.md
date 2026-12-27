@@ -8,7 +8,7 @@ Live: https://waypoint-topaz-iota.vercel.app
 
 ## What it does
 
-- **Phone first.** On a phone the route, the cities and the video each take the whole screen, switched by three tabs. The add-a-stop field stays in reach while the list scrolls. Touch targets are 44 px or more.
+- **Phone first.** On a phone the route, the cities and sharing each take the whole screen, switched by three tabs. The add-a-stop field stays in reach while the list scrolls. Touch targets are 44 px or more.
 - **Look.** A calm night flight: the live globe at night fills the screen, with town lights and a band of dusk, and the controls float over it on dark glass that picks up the colour of the map. The film itself is in daylight. See `DESIGN.md`.
 - **Stops.** Search 24,000 cities, add them in order, and move a stop earlier or later. Search forgives one or two slips in spelling and knows common short names (NYC, München). Same-named US cities show their state.
 - **Plan by voice.** Tap the mic in the search bar and describe the trip the way you would tell a friend: "um, we started in Lisbon, took the train up to Porto, then flew to Barcelona". Filler words are dropped and pauses of up to 6 seconds are fine. Greyed-out examples show what to say. The stops and modes it heard are shown for checking before anything is added, and the words can be corrected by hand. Typing works too, for browsers without speech recognition.

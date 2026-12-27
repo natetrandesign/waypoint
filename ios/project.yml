@@ -24,7 +24,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSMicrophoneUsageDescription: Waypoint listens while you say your route.
         NSSpeechRecognitionUsageDescription: Waypoint turns what you say into stops on your route.
-        NSPhotoLibraryAddUsageDescription: Waypoint saves the videos you export.
+        NSPhotoLibraryAddUsageDescription: Waypoint saves the photos and videos you export.
     settings:
       TARGETED_DEVICE_FAMILY: "1,2"
       # No icon has been designed yet.

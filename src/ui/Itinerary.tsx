@@ -1,4 +1,4 @@
-import { type Dispatch, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { type Dispatch, type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CarFront, ChevronLeft, ChevronRight, Plane, Sailboat, TrainFront, Trash2 } from 'lucide-react'
 import { toUnit } from '../geo/math'
 import { placeLine, waterShare } from '../geo/places'
@@ -15,6 +15,7 @@ import {
   WATER_CROSSING,
   WATER_MIN_KM,
 } from '../state/trip'
+import { EASE, EASE_MOVE, STANDARD, reducedMotion } from './motion'
 
 const MODE_ICON = { plane: Plane, car: CarFront, train: TrainFront, boat: Sailboat } as const
 
@@ -67,13 +68,14 @@ function ModePicker({ stop, next, dispatch }: { stop: Stop; next: Stop; dispatch
 interface Props {
   trip: Trip
   dispatch: Dispatch<TripAction>
-  hidden: boolean
   title: ReactNode
   clear: ReactNode
+  /** Stops and miles, once there are miles. */
+  total: string | null
 }
 
 /** The trip as one line of stops running down the page, drawn like the route on the map. One stop at a time is open for editing. */
-export function Itinerary({ trip, dispatch, hidden, title, clear }: Props) {
+export function Itinerary({ trip, dispatch, title, clear, total }: Props) {
   const { stops } = trip
   const [chosenId, setChosenId] = useState(stops[0].id)
   const [moved, setMoved] = useState('')
@@ -85,6 +87,7 @@ export function Itinerary({ trip, dispatch, hidden, title, clear }: Props) {
   const index = Math.max(0, stops.findIndex((s) => s.id === chosenId))
   const stop = stops[index]
   const next = stops[index + 1] ?? null
+  const previous = stops[index - 1] ?? null
 
   // A stop that has just been added is the one to work on.
   const count = useRef(stops.length)
@@ -92,6 +95,24 @@ export function Itinerary({ trip, dispatch, hidden, title, clear }: Props) {
     if (stops.length > count.current) setChosenId(stops[stops.length - 1].id)
     count.current = stops.length
   }, [stops])
+
+  // Stops slide from where they were to where they are, so two that trade places are seen to trade places.
+  const tops = useRef(new Map<string, number>())
+  useLayoutEffect(() => {
+    const before = tops.current
+    const now = new Map<string, number>()
+    const still = before.size === 0 || reducedMotion()
+    stops.forEach((s, i) => {
+      const row = lineRef.current?.children[i]
+      if (!(row instanceof HTMLElement)) return
+      now.set(s.id, row.offsetTop)
+      if (still) return
+      const was = before.get(s.id)
+      if (was === undefined) row.animate([{ opacity: 0, transform: 'translateY(-16px)' }, { opacity: 1, transform: 'none' }], { duration: STANDARD, easing: EASE })
+      else if (was !== row.offsetTop) row.animate([{ transform: `translateY(${was - row.offsetTop}px)` }, { transform: 'none' }], { duration: STANDARD, easing: EASE_MOVE })
+    })
+    tops.current = now
+  }, [stops, index])
 
   useEffect(() => {
     lineRef.current?.children[index]?.scrollIntoView({ block: 'nearest' })
@@ -123,8 +144,14 @@ export function Itinerary({ trip, dispatch, hidden, title, clear }: Props) {
       <span className="stop-country">{placeLine(stop.country, stop.region)}</span>
       {next ? (
         <ModePicker key={stop.id} stop={stop} next={next} dispatch={dispatch} />
+      ) : previous ? (
+        // Nothing leaves from the last stop, so it has the way in. A city just added is the last stop.
+        <div className="way-in">
+          <p>From {previous.name}</p>
+          <ModePicker key={stop.id} stop={previous} next={stop} dispatch={dispatch} />
+        </div>
       ) : (
-        <p className="line-end">{stops.length > 1 ? 'The trip ends here.' : 'Search above to add the next stop.'}</p>
+        <p className="line-end">Search above to add the next stop.</p>
       )}
       <div className="open-stop-tools">
         <button ref={earlierRef} className="button button-soft button-small" disabled={index === 0} onClick={() => move(-1)}>
@@ -143,11 +170,12 @@ export function Itinerary({ trip, dispatch, hidden, title, clear }: Props) {
   )
 
   return (
-    <div className="itinerary" hidden={hidden}>
+    <div className="itinerary" data-screen="cities">
       <div className="itinerary-head">
         {title}
         {clear}
       </div>
+      {total && <p className="trip-total">{total}</p>}
       <p className="visually-hidden" role="status">
         {moved}
       </p>

@@ -5,6 +5,7 @@ import { MODE_LABEL, type Stop, type TripAction } from '../state/trip'
 import { VOICE_EXAMPLES } from '../voice/examples'
 import { type Listener, type ListenerError, SILENCE_LIMIT_MS, createListener, isSupported } from '../voice/listener'
 import { type ParsedTrip, cleanTranscript, parseTrip } from '../voice/parse'
+import { closeDialog } from './motion'
 
 const MODE_ICON = { plane: Plane, car: CarFront, train: TrainFront, boat: Sailboat } as const
 
@@ -24,11 +25,13 @@ type Phase =
 interface Props {
   stops: readonly Stop[]
   dispatch: Dispatch<TripAction>
+  /** The stops are in the trip. */
+  onAdded: () => void
   onClose: () => void
 }
 
 /** Plan the route by talking. Nothing reaches the trip until the person has seen what was understood. */
-export function VoiceDialog({ stops, dispatch, onClose }: Props) {
+export function VoiceDialog({ stops, dispatch, onAdded, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const listenerRef = useRef<Listener | null>(null)
   const [cities, setCities] = useState<City[] | null>(null)
@@ -88,7 +91,8 @@ export function VoiceDialog({ stops, dispatch, onClose }: Props) {
       if (previousId && s.arrivalMode) dispatch({ type: 'setMode', id: previousId, mode: s.arrivalMode })
       previousId = id
     }
-    dialogRef.current?.close()
+    onAdded()
+    void closeDialog(dialogRef.current)
   }
 
   const heard = phase.kind === 'listening' ? cleanTranscript(phase.final) : ''
@@ -147,7 +151,7 @@ export function VoiceDialog({ stops, dispatch, onClose }: Props) {
           )}
 
           <div className="dialog-actions">
-            <button className="button button-soft" onClick={() => dialogRef.current?.close()}>
+            <button className="button button-soft" onClick={() => void closeDialog(dialogRef.current)}>
               Cancel
             </button>
             {typing ? (
@@ -179,7 +183,7 @@ export function VoiceDialog({ stops, dispatch, onClose }: Props) {
 
       {phase.kind === 'review' && <Review parsed={phase.parsed} text={phase.text} existing={stops.length} draftId={draftId} draft={draft} setDraft={setDraft}
         onRead={() => read(draft)} onAgain={() => { setDraft(''); setPhase({ kind: 'ready' }); if (isSupported()) setTyping(false) }} onApply={apply}
-        onCancel={() => dialogRef.current?.close()} />}
+        onCancel={() => void closeDialog(dialogRef.current)} />}
     </dialog>
   )
 }

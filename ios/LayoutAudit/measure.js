@@ -25,7 +25,7 @@ for (const e of root.querySelectorAll('*')) {
   // A line centred in a box whose height is on the grid is on the grid.
   if (!e.matches('.station-button'))
     for (const k of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'rowGap', 'columnGap'])
-      if (parseFloat(c[k]) % 8 > 0.01 && !(k.startsWith('padding') && e.matches('.topbar, .preview, .workspace'))) problems.push(`${name(e)} has ${k} ${c[k]}`)
+      if (parseFloat(c[k]) % 8 > 0.01 && c[k] !== '20px' && !(k.startsWith('padding') && e.matches('.topbar, .preview, .workspace, .result, .results-empty'))) problems.push(`${name(e)} has ${k} ${c[k]}`)
 
   const pressable = e.matches('button, a[href], textarea, input:not([type=radio]), .segment')
   if (pressable && !e.matches('textarea, input')) {
@@ -55,8 +55,8 @@ for (const e of root.querySelectorAll('*')) {
   words.push({ text: (e.value || e.placeholder || e.textContent).trim().slice(0, 28), size: parseFloat(c.fontSize), bold: parseFloat(c.fontWeight) >= 700, color: [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3), x: q.x, y: q.y, w: q.width, h: q.height })
 }
 
-// Corners are one of Apple's three shapes: a capsule, a panel's fixed 24, or concentric, which is the panel's corner less
-// the space between the two, and never under 8. The film and notices are content, not panels.
+// Corners are one of Apple's three shapes. A button is a capsule. A panel has a fixed 26. A box in a panel is concentric,
+// which is the panel's corner less the space between the two, and never under 8. The film and notices are not panels.
 const painted = (c) => c.backgroundColor !== 'rgba(0, 0, 0, 0)' && !/\/ 0\)$/.test(c.backgroundColor)
 const corner = (e) => {
   const c = getComputedStyle(e), b = e.getBoundingClientRect(), r = parseFloat(c.borderTopLeftRadius)
@@ -64,11 +64,12 @@ const corner = (e) => {
 }
 for (const e of [root, ...root.querySelectorAll('*')]) {
   const own = shown(e) && corner(e)
+  if (own && !own.capsule && e.matches('button, .segment > span')) problems.push(`button "${name(e)}" has a ${own.r} corner, not a capsule`)
   if (!own || own.capsule) continue
   let up = e.parentElement, outer = null
   while (up && root.contains(up) && !(outer = corner(up))) up = up.parentElement
   if (!outer) {
-    if (own.r !== 24 && !e.matches('.preview-frame, .notice')) problems.push(`${name(e)} has a ${own.r} corner, a panel has 24`)
+    if (own.r !== 26 && !e.matches('.preview-frame, .notice')) problems.push(`${name(e)} has a ${own.r} corner, a panel has 26`)
     continue
   }
   // In a list that has been scrolled, the space to the panel's edge is wherever the scroll stopped.
@@ -78,18 +79,19 @@ for (const e of [root, ...root.querySelectorAll('*')]) {
   if (Math.abs(own.r - want) > 0.6) problems.push(`${name(e)} has a ${own.r} corner, ${space.toFixed(1)} inside a ${outer.r} one, so it needs ${want.toFixed(1)}`)
 }
 
-// The map is behind every screen but the video.
-const map = document.querySelector('.hero-canvas') || document.querySelector('.app:not([data-view=video]) .preview-canvas')
+// The map is behind every screen but Share.
+const map = document.querySelector('.hero-canvas') || document.querySelector('.app:not([data-view=share]) .preview-canvas')
 if (map) {
   const m = map.getBoundingClientRect()
   if (m.left > 0.6 || m.top > 0.6 || m.right < innerWidth - 0.6 || m.bottom < innerHeight - 0.6) problems.push(`the map is ${Math.round(m.width)} by ${Math.round(m.height)} at ${Math.round(m.left)}, ${Math.round(m.top)}, not the whole screen`)
 }
 
-// Every pane of glass starts and ends on the same two lines.
+// Every pane of glass starts and ends on the screen's margin, which is Apple's: 16, and 20 from 414 wide.
+const margin = innerWidth >= 414 ? 20 : 16
 if (innerWidth <= 900 && innerHeight > 500)
-  for (const e of document.querySelectorAll('.search-field, .route-panel, .empty-panel, .itinerary, .viewtabs, .controls, dialog[open]')) {
+  for (const e of document.querySelectorAll('.search-field, .map-panel, .empty-panel, .itinerary, .viewtabs, .controls, dialog[open]')) {
     if (!shown(e)) continue
-    const b = e.getBoundingClientRect(), l = Math.max(16, inset.left), r = innerWidth - Math.max(16, inset.right)
+    const b = e.getBoundingClientRect(), l = Math.max(margin, inset.left), r = innerWidth - Math.max(margin, inset.right)
     if (Math.abs(b.left - l) > 0.6 || Math.abs(b.right - r) > 0.6) problems.push(`${e.className} runs ${b.left} to ${b.right}, not ${l} to ${r}`)
   }
 

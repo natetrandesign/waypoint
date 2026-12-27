@@ -13,7 +13,7 @@ final class LayoutAudit: XCTestCase {
     override func setUp() async throws {
         let controller = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { ($0.delegate as? SceneDelegate)?.window?.rootViewController as? WebViewController }.first)
         web = controller.webView
-        try await wait("document.querySelector('.search-field')")
+        try await wait("document.querySelector('.topbar')")
         try await js("localStorage.clear(); location.reload()")
         try await Task.sleep(for: .seconds(1))
         try await wait("document.querySelector('.empty')")
@@ -27,17 +27,21 @@ final class LayoutAudit: XCTestCase {
         let secure = try await web.evaluateJavaScript("[isSecureContext, 'VideoEncoder' in window, 'share' in navigator, 'webkitSpeechRecognition' in window].join()")
         print("AUDIT browser: secure, encoder, share, speech =", secure ?? "nil")
         try await audit("empty")
+        try await press("Map"); try await audit("map-empty"); try await press("Search for a city")
         try await press("Say your route"); try await audit("voice"); try await press("Cancel")
-        try await press("Try the sample"); try await Task.sleep(for: .seconds(2)); try await audit("route")
+        try await press("Try the sample"); try await Task.sleep(for: .seconds(2)); try await audit("map")
+        try await tapMap(); try await audit("map-offer"); try await press("Add as stop"); try await Task.sleep(for: .seconds(2)); try await audit("map-added")
+        try await press("Keep adding"); try await js("[...document.querySelectorAll('.station-button')].at(-1).click()"); try await press("Cities"); try await js("document.querySelector('.open-stop-tools .icon-button').click()"); try await press("Map")
         try await press("Cities"); try await audit("cities")
         try await js("[...document.querySelectorAll('.station-button')].at(-1).click()"); try await audit("last-stop")
         try await press("Clear"); try await audit("clear"); try await press("Keep the trip")
-        try await press("Video")
+        try await press("Share")
         for part in [0.03, 0.3, 0.6, 0.98] {
             try await js("const e=document.querySelector('.transport input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,String(e.max*\(part)));e.dispatchEvent(new Event('input',{bubbles:true}))")
             try await audit("video-\(Int(part * 100))")
         }
-        try await press("Export"); try await audit("export"); try await press("Not now")
+        try await press("Export video"); try await audit("export"); try await press("Not now")
+        for shape in ["Story", "Square"] { try await photo(shape); try await audit("photo-\(shape)") }
     }
 
     func testSideways() async throws {
@@ -46,10 +50,12 @@ final class LayoutAudit: XCTestCase {
         scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
         try await wait("innerWidth > innerHeight")
         try await audit("side-empty")
-        try await press("Try the sample"); try await Task.sleep(for: .seconds(2)); try await audit("side-route")
+        try await press("Try the sample"); try await Task.sleep(for: .seconds(2)); try await audit("side-map")
+        try await tapMap(); try await audit("side-map-offer"); try await press("Not now")
         try await press("Cities"); try await audit("side-cities")
-        try await press("Video"); try await Task.sleep(for: .seconds(3)); try await audit("side-video")
-        try await press("Export"); try await audit("side-export"); try await press("Not now")
+        try await press("Share"); try await Task.sleep(for: .seconds(3)); try await audit("side-video")
+        try await press("Export video"); try await audit("side-export"); try await press("Not now")
+        try await photo("Story"); try await audit("side-photo")
         scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
         try await wait("innerWidth < innerHeight")
     }
@@ -59,7 +65,8 @@ final class LayoutAudit: XCTestCase {
         try await audit("wide-empty")
         try await press("Try the sample"); try await Task.sleep(for: .seconds(3)); try await audit("wide-trip")
         try await js("[...document.querySelectorAll('.station-button')].at(-1).click()"); try await audit("wide-last-stop")
-        try await press("Export"); try await audit("wide-export"); try await press("Not now")
+        try await press("Export video"); try await audit("wide-export"); try await press("Not now")
+        try await press("Export photo"); try await wait("document.querySelector('.photo img')"); try await audit("wide-photo"); try await press("Not now")
     }
 
     private func audit(_ name: String) async throws {
@@ -91,9 +98,31 @@ final class LayoutAudit: XCTestCase {
 
     private func js(_ source: String) async throws { _ = try await web.callAsyncJavaScript(source, contentWorld: .page) }
     private func press(_ label: String) async throws {
-        let found = try await web.callAsyncJavaScript("const r=document.querySelector('dialog[open]')||document;const b=[...r.querySelectorAll('button')].find(b=>b.checkVisibility()&&b.textContent.trim().startsWith(l));b?.click();return !!b", arguments: ["l": label], contentWorld: .page)
+        let found = try await web.callAsyncJavaScript("const r=document.querySelector('dialog[open]')||document;const b=[...r.querySelectorAll('button')].find(b=>b.checkVisibility({visibilityProperty:true})&&b.textContent.trim().startsWith(l));b?.click();return !!b", arguments: ["l": label], contentWorld: .page)
         XCTAssertEqual(found as? Bool, true, "No button \(label)")
         try await Task.sleep(for: .milliseconds(300))
+    }
+    /// On Share, changes to the photo and one of its shapes, and waits for it to be made.
+    private func photo(_ shape: String) async throws {
+        for label in ["Photo", shape] {
+            try await js("[...document.querySelectorAll('.segment')].find(s=>s.textContent.trim()==='\(label)').click()")
+            try await Task.sleep(for: .milliseconds(300))
+        }
+        try await wait("document.querySelector('.photo img')")
+    }
+    /// Taps about on the map until a city that can be added is offered.
+    private func tapMap() async throws {
+        try await js("""
+        Element.prototype.setPointerCapture = () => {}
+        const el = document.querySelector('.preview-frame')
+        for (const [x, y] of [[.5,.4],[.6,.35],[.45,.46],[.65,.45],[.75,.3],[.35,.3],[.8,.4],[.7,.6]]) {
+          for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x * innerWidth, clientY: y * innerHeight, bubbles: true }))
+          el.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+          await new Promise(r => setTimeout(r, 400))
+          if (document.querySelector('.map-actions .button-primary')) return
+        }
+        """)
+        try await wait("document.querySelector('.map-actions .button-primary')")
     }
     private func wait(_ expression: String) async throws {
         for _ in 0..<60 {

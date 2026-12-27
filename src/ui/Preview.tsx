@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { type Ref, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { Pause, Play, RotateCcw } from 'lucide-react'
 import type { Film } from '../scene/film'
 import { DISPLAY, DISPLAY_WEIGHT, SANS } from '../scene/overlay'
@@ -6,14 +6,28 @@ import type { Palette } from '../scene/palette'
 import { Stage } from '../scene/stage'
 import { sampleTimeline } from '../scene/timeline'
 import { exportSeconds } from '../export/exportVideo'
-import { drawHero, lightTowns, shareLight } from './heroView'
+import type { View } from '../App'
+import { Choice } from './ExportDialog'
+import type { City } from '../geo/places'
+import { HeroMap, lightTowns, shareLight, touchMap } from './heroView'
+import { letGo, reducedMotion } from './motion'
+import { PhotoView } from './PhotoView'
+import { type Photo, SHAPE_OPTIONS, type ShapeId } from './usePhoto'
 import { PACE_MAX, PACE_MIN, PACE_STEP, formatClock } from '../export/settings'
 
 // The preview is shown small, so it draws 36 percent fewer pixels than 720 by 1280. The export is not affected.
 const PREVIEW_WIDTH = 576
 const PREVIEW_HEIGHT = 1024
 
+export interface PreviewHandle {
+  /** Call just before one picture gives way to another. The one on show now fades over the next. */
+  letGo: (to: View) => void
+  /** Frames the whole route again after the map has been moved. */
+  home: () => void
+}
+
 interface Props {
+  ref: Ref<PreviewHandle>
   film: Film | null
   palette: Palette
   streakStrength: number
@@ -21,20 +35,32 @@ interface Props {
   /** Clip length as a share of the natural length. Playback runs at 1 / pace. */
   pace: number
   onPace: (pace: number) => void
-  /** False while the film is not on screen, as on a phone showing another tab. */
+  /** False while the film is not on screen, as on a phone showing another tab or the photo. */
   visible: boolean
-  /** True on a phone away from the video: this stage draws the night map behind the screen instead of the film. */
+  /** On a phone, the photo when that is what is being shared. It takes the film's place. */
+  photo: Photo | null
+  shape: ShapeId
+  onShape: (shape: ShapeId) => void
+  /** True on a phone away from Share: this stage draws the night map behind the screen instead of the film. */
   backdrop: boolean
   narrow: boolean
+  view: View
+  /** The city that was tapped on Map. It is ringed there. */
+  picked: City | null
+  /** A tap on Map, with the city it landed on, or null when there was none near. */
+  onPick: (city: City | null) => void
+  onMoved: (moved: boolean) => void
 }
 
 /** Where the clip ends, in film time. The file holds the last frame for a moment, so the preview does too. */
 const endOf = (film: Film, pace: number) => exportSeconds(film, pace) / pace
 
-export function Preview({ film, palette, streakStrength, stopCount, pace, onPace, visible, backdrop, narrow }: Props) {
+export function Preview({ film, palette, streakStrength, stopCount, pace, onPace, visible, backdrop, narrow, view, photo, shape, onShape, picked, onPick, onMoved, ref }: Props) {
   const paceId = useId()
+  const rootRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage | null>(null)
+  const mapRef = useRef<HeroMap | null>(null)
   const lightRef = useRef<HTMLCanvasElement>(null)
   const filmRef = useRef<Film | null>(film)
   const paletteRef = useRef(palette)
@@ -47,16 +73,29 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
   const backdropRef = useRef(backdrop)
   const visibleRef = useRef(visible)
   const playingRef = useRef(false)
+  const viewRef = useRef(view)
   const dirtyRef = useRef(true)
-  useEffect(() => {
+  // Before the screen is painted, so no frame shows the old picture in the new place.
+  useLayoutEffect(() => {
     backdropRef.current = backdrop
     visibleRef.current = visible
+    viewRef.current = view
     dirtyRef.current = true
-  }, [backdrop, visible])
+  }, [backdrop, visible, view])
+  useImperativeHandle(ref, () => ({
+    letGo: (to) => {
+      if (!stageRef.current || !rootRef.current) return
+      // The map opens out as the film or photo comes forward. That leaves the way it came, to the right.
+      letGo(rootRef.current.querySelector<HTMLImageElement>('.photo img') ?? stageRef.current.canvas, rootRef.current, { transform: to === 'share' ? 'scale(1.06)' : view === 'share' ? 'translateX(48px) scale(0.94)' : 'none' })
+    },
+    home: () => {
+      mapRef.current?.home(performance.now())
+      dirtyRef.current = true
+    },
+  }))
   const panelsRef = useRef<ResizeObserver | null>(null)
   useEffect(() => {
-    const panel = backdrop ? document.querySelector('.route-panel, .empty') : null
-    if (panel) panelsRef.current?.observe(panel)
+    if (backdrop) document.querySelectorAll('.map-panel, .map-hint, .empty').forEach((panel) => panelsRef.current?.observe(panel))
     return () => panelsRef.current?.disconnect()
   })
   const [playing, setPlaying] = useState(false)
@@ -73,7 +112,7 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
     const redraw = () => {
       dirtyRef.current = true
     }
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const still = reducedMotion()
 
     const start = async () => {
       // Canvas text falls back to a system font unless the web fonts are loaded first.
@@ -106,17 +145,23 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
         if (light) light.drawImage(stage.canvas, 0, 0, light.canvas.width, light.canvas.height)
       }
 
+      const map = new HeroMap(stage)
+      mapRef.current = map
       const tick = (now: number) => {
         frame = requestAnimationFrame(tick)
         const dt = Math.min(0.1, (now - last) / 1000)
         last = now
         const f = filmRef.current
         if (!f) {
-          const seconds = reducedMotion ? 0 : now / 1000
-          if (!reducedMotion || dirtyRef.current) {
+          const seconds = still ? 0 : now / 1000
+          if (!still || dirtyRef.current) {
             if (backdropRef.current) {
-              drawHero(stage, null, seconds, true)
-              if (dirtyRef.current) shareLight(stage)
+              // From the window the ground drifts by. On Map it keeps still, to be tapped.
+              if (!dirtyRef.current && viewRef.current === 'map') return
+              const moving = map.draw(null, now, seconds, true)
+              if (dirtyRef.current && !moving) shareLight(stage)
+              dirtyRef.current = moving
+              return
             } else if (visibleRef.current) drawFilm(null, seconds)
           }
           dirtyRef.current = false
@@ -135,10 +180,14 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
         }
         if (dirtyRef.current) {
           if (backdropRef.current) {
-            drawHero(stage, f, 0, true)
-            shareLight(stage)
-          } else drawFilm(f, 0)
-          dirtyRef.current = false
+            const moving = map.draw(f, now, 0, true)
+            // Reading the light back off the picture is slow, so it waits until the map is at rest.
+            if (!moving) shareLight(stage)
+            dirtyRef.current = moving
+          } else {
+            if (visibleRef.current) drawFilm(f, 0)
+            dirtyRef.current = false
+          }
         }
       }
       frame = requestAnimationFrame(tick)
@@ -158,12 +207,15 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
       stageRef.current?.canvas.remove()
       stageRef.current?.dispose()
       stageRef.current = null
+      mapRef.current = null
     }
     // The stage is created once. Later changes to film, palette and streaks are pushed in below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
+    // From the horizon to the route and back is a change of view, so one picture gives way to the other.
+    if (!film !== !filmRef.current && backdropRef.current && stageRef.current && rootRef.current) letGo(stageRef.current.canvas, rootRef.current)
     filmRef.current = film
     stageRef.current?.setFilm(film)
     if (film && timeRef.current > endOf(film, pace)) {
@@ -196,6 +248,24 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
     )
   }, [narrow, ready])
 
+  // The latest of each, so the map is listened to once.
+  const mapEvents = useRef({ onPick, onMoved })
+  useEffect(() => {
+    mapEvents.current = { onPick, onMoved }
+  })
+  useEffect(() => {
+    const map = mapRef.current
+    if (!narrow || !ready || !map || !frameRef.current) return
+    map.onMoved = (moved) => mapEvents.current.onMoved(moved)
+    return touchMap(frameRef.current, map, (city) => mapEvents.current.onPick(city), () => {
+      dirtyRef.current = true
+    })
+  }, [narrow, ready])
+  useEffect(() => {
+    mapRef.current?.pick(picked, performance.now())
+    dirtyRef.current = true
+  }, [picked, ready])
+
   const setPlayingBoth = (value: boolean) => {
     playingRef.current = value
     setPlaying(value)
@@ -219,7 +289,7 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
     if (!visible) setPlayingBoth(false)
     else if (filmRef.current) {
       seek(0)
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlayingBoth(true)
+      if (!reducedMotion()) setPlayingBoth(true)
     }
   })
 
@@ -232,29 +302,51 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
   }
 
   return (
-    <div className="preview">
+    <div className="preview" ref={rootRef}>
       {/* A few pixels of the film, blurred wide, so the room round the picture is lit by the picture. */}
       <canvas className="film-light" ref={lightRef} width={18} height={32} aria-hidden />
-      <div className="preview-frame" ref={frameRef}>
+      {photo && (
+        <PhotoView
+          photo={photo}
+          onLoad={(e) => {
+            const light = lightRef.current?.getContext('2d')
+            if (light) light.drawImage(e.currentTarget, 0, 0, light.canvas.width, light.canvas.height)
+          }}
+        />
+      )}
+      <div className="preview-frame" ref={frameRef} hidden={!!photo}>
         {!ready && <p className="preview-loading">Drawing the globe</p>}
         {ready && stopCount === 1 && <p className="preview-hint">Add a second stop to see the journey.</p>}
       </div>
-      <div className="controls">
+      {photo && (
+        <div className="controls controls-photo">
+          <Choice legend="Shape" value={shape} options={SHAPE_OPTIONS} onChange={onShape} />
+          {photo.error && (
+            <p className="notice notice-error" role="alert">
+              {photo.error}
+            </p>
+          )}
+        </div>
+      )}
+      <div className="controls" hidden={!!photo}>
         <div className="transport">
           <button className="button button-round" onClick={toggle} disabled={!film} aria-label={playing ? 'Pause preview' : 'Play preview'}>
             {playing ? <Pause size={20} strokeWidth={2.2} aria-hidden /> : <Play size={20} strokeWidth={2.2} aria-hidden />}
           </button>
-          <button
-            className="button button-round button-soft"
-            onClick={() => {
-              seek(0)
-              setPlayingBoth(true)
-            }}
-            disabled={!film}
-            aria-label="Play from the start"
-          >
-            <RotateCcw size={18} strokeWidth={2.2} aria-hidden />
-          </button>
+          {/* On a phone the slider needs the room. Play goes back to the start by itself once the film has ended. */}
+          {!narrow && (
+            <button
+              className="button button-round button-soft"
+              onClick={() => {
+                seek(0)
+                setPlayingBoth(true)
+              }}
+              disabled={!film}
+              aria-label="Play from the start"
+            >
+              <RotateCcw size={18} strokeWidth={2.2} aria-hidden />
+            </button>
+          )}
           <input
             className="scrubber"
             type="range"
@@ -271,13 +363,14 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
             }}
           />
           <span className="timecode">
-            {formatClock(time * pace)} / {length}
+            {formatClock(time * pace)}
+            {!narrow && ` / ${length}`}
           </span>
         </div>
         {film && stopCount >= 2 && (
           <div className="clip">
             <div className="clip-head">
-              <label htmlFor={paceId}>Clip length</label>
+              <label htmlFor={paceId}>{narrow ? 'Length' : 'Clip length'}</label>
               <span className="clip-value">{length}</span>
             </div>
             <input

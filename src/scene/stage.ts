@@ -35,13 +35,14 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
-import { type Vec3, clamp, hash01, northTangent, rotateAround, slerp, toUnit } from '../geo/math'
+import { type Vec3, clamp, hash01, lerp, northTangent, rotateAround, slerp, toUnit } from '../geo/math'
+import type { City } from '../geo/places'
 import type { Mode } from '../state/trip'
 import { type MapDetail, loadMapDetail } from './detail'
 import type { Film } from './film'
 import { buildGlobeGeometry, colorizeLand, ownLand } from './globe'
 import { LandMaterial } from './landMaterial'
-import { type BeaconPoint, type ScreenPoint, drawOverlay, drawPlaceNames, drawSky } from './overlay'
+import { type BeaconPoint, type NameBox, type ScreenPoint, type TownPoint, drawOverlay, drawPlaceNames, drawSky, drawTowns } from './overlay'
 import { type Palette, toColor } from './palette'
 import { type FrameState, planeAlt } from './timeline'
 import { type VehicleSet, buildVehicles } from './vehicles'
@@ -189,11 +190,23 @@ export interface Area {
   height: number
 }
 
-/** The map behind the app's own screens: the route is centred in `area`, names stop at `right`, and `scale` sizes them. */
+/** The map behind the app's own screens: the route is centred in `area`, names stay between `left` and `right`, and `scale` sizes them. */
 export interface Still {
   area: Area
+  left: number
   right: number
   scale: number
+  /** Another framing to start from. At 0 it is kept as it is, and by 1 the stops are framed in `area`. */
+  hold?: { fit: Fit; t: number }
+  /** Given when towns can be tapped. The larger ones between `top` and `bottom` are named, and `picked` is ringed. */
+  towns?: { picked: City | null; grow: number; top: number; bottom: number }
+}
+
+/** How the film's upright frame lies on a still picture: how tall it is, and how far its corner is off the picture's. */
+export interface Fit {
+  h: number
+  x: number
+  y: number
 }
 
 interface RouteLine {
@@ -272,12 +285,18 @@ export class Stage {
   private readonly frost: HTMLCanvasElement
   private film: Film | null = null
   private palette: Palette
+  private unit: number
   private painted = false
   streakStrength = 1
+  /** How the last still picture was framed. */
+  fit: Fit = { h: 0, x: 0, y: 0 }
+  private towns: readonly City[] = []
+  private townNames: (NameBox & { town: City })[] = []
 
   constructor(width: number, height: number, palette: Palette) {
     this.width = width
     this.height = height
+    this.unit = height / 1920
     this.palette = palette
     this.canvas = document.createElement('canvas')
     this.canvas.width = width
@@ -403,15 +422,18 @@ export class Stage {
     this.ready = loadMapDetail().then((detail) => this.attachDetail(detail))
   }
 
-  /** The same stage at another size. On a phone the map behind the screens and the film take turns on one stage. */
-  resize(width: number, height: number): void {
-    if (width === this.width && height === this.height) return
+  /**
+   * The same stage at another size. On a phone the map behind the screens and the film take turns on one stage.
+   * Lines and pins are sized by `unit`, which is one of the film's 1920 parts of the height unless the picture is a wider shape.
+   */
+  resize(width: number, height: number, unit = height / 1920): void {
+    if (width === this.width && height === this.height && unit === this.unit) return
+    this.unit = unit
     this.width = width
     this.height = height
     this.canvas.width = width
     this.canvas.height = height
     this.renderer.setSize(width, height, false)
-    const px = height / 1920
     const widths: [LineMaterial, number][] = [
       [this.riverMaterial, 3.2],
       [this.roadCasingMaterial, 5.5],
@@ -421,7 +443,7 @@ export class Stage {
       [this.ghostMaterial, 4],
     ]
     for (const [m, w] of widths) {
-      m.linewidth = w * px
+      m.linewidth = w * unit
       m.resolution.set(width, height)
     }
     this.frostMid.width = Math.ceil(width / 4)
@@ -431,8 +453,9 @@ export class Stage {
   }
 
   /** Every town in the city list, as a light. Only the night palette shows them. */
-  setTowns(towns: readonly { population: number; unit: Vec3 }[]): void {
+  setTowns(towns: readonly City[]): void {
     if (this.lights || this.disposed) return
+    this.towns = towns
     const positions = new Float32Array(towns.length * 3)
     const weights = new Float32Array(towns.length)
     towns.forEach((t, i) => {
@@ -680,7 +703,7 @@ export class Stage {
    * The film frames the route in a 9:16 picture. The app's own screens have other shapes with panels over them, so the
    * same shot is slid and scaled, without moving the camera, until the stops fill the open area.
    */
-  private frameStops(area: Area): number {
+  private frameStops(area: Area): Fit {
     this.camera.aspect = 9 / 16
     this.camera.clearViewOffset()
     this.camera.updateMatrixWorld()
@@ -696,10 +719,61 @@ export class Stage {
     }
     const [x0, x1, y0, y1] = xs.length ? [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)] : [0.5, 0.5, 0.5, 0.5]
     const fit = Math.min(area.width / Math.max(((x1 - x0) * 9) / 16, 0.01), area.height / Math.max(y1 - y0, 0.01))
-    const h = clamp(fit, this.height * 0.5, this.height * 1.6)
+    // One place has no size of its own to fit, so it is not brought as close.
+    const tall = 1920 * this.unit
+    const h = clamp(fit, tall * 0.5, tall * (xs.length > 1 ? 2.4 : 1.6))
     const w = (h * 9) / 16
-    this.camera.setViewOffset(w, h, ((x0 + x1) / 2) * w - (area.x + area.width / 2), ((y0 + y1) / 2) * h - (area.y + area.height / 2), this.width, this.height)
-    return h
+    return { h, x: ((x0 + x1) / 2) * w - (area.x + area.width / 2), y: ((y0 + y1) / 2) * h - (area.y + area.height / 2) }
+  }
+
+  /** The map from straight above, before there is a route to frame. */
+  overview(focus: Vec3, dist: number): FrameState {
+    return { ...this.idleState(0), focus, heading: northTangent(focus), cam: { dist, pitch: 86, fov: 38, yaw: 0 } }
+  }
+
+  /** The place on the globe under a point of the last picture, or null past the globe's edge. */
+  under(x: number, y: number): Vec3 | null {
+    const eye = this.camera.position
+    const ray = new Vector3((x / this.width) * 2 - 1, 1 - (y / this.height) * 2, 0.5).unproject(this.camera).sub(eye).normalize()
+    const b = eye.dot(ray)
+    const inside = b * b - (eye.lengthSq() - 1)
+    if (inside < 0) return null
+    const p = eye.clone().addScaledVector(ray, -b - Math.sqrt(inside)).normalize()
+    return [p.x, p.y, p.z]
+  }
+
+  /** Where a place is in the last picture, or null when it is round the back of the globe. */
+  whereIs(place: Vec3): { x: number; y: number } | null {
+    const p = V(place)
+    if (p.dot(this.camera.position.clone().sub(p)) <= 0) return null
+    p.project(this.camera)
+    return p.z < 1 ? { x: (p.x * 0.5 + 0.5) * this.width, y: (-p.y * 0.5 + 0.5) * this.height } : null
+  }
+
+  /** The town someone means by a tap: the name that was tapped, or else a town within `reach`, where size counts as well as distance. */
+  townAt(x: number, y: number, reach: number): City | null {
+    const named = this.townNames.find((n) => x > n.x0 - reach / 4 && x < n.x1 + reach / 4 && Math.abs(y - n.y) < reach / 2)
+    if (named) return named.town
+    let best: City | null = null
+    let most = -Infinity
+    for (const { town, x: tx, y: ty } of this.townPoints()) {
+      const away = Math.hypot(tx - x, ty - y) / reach
+      if (away > 1) continue
+      const score = Math.log10(town.population) - 3 * away
+      if (score > most) {
+        most = score
+        best = town
+      }
+    }
+    return best
+  }
+
+  /** Every town in the last picture, largest first. */
+  private *townPoints(): Generator<TownPoint<City>> {
+    for (const town of this.towns) {
+      const at = this.whereIs(town.unit)
+      if (at && at.x > 0 && at.x < this.width && at.y > 0 && at.y < this.height) yield { town, ...at }
+    }
   }
 
   /** The light the picture gives off, as a CSS colour: bright places count for most, as they do in a dark cabin. */
@@ -750,7 +824,14 @@ export class Stage {
     this.camera.updateMatrixWorld()
     // How tall the film's frame would be at this framing. Pins keep one size on screen whatever it is.
     let framed = this.height
-    if (still && frame) framed = this.frameStops(still.area)
+    if (still && frame) {
+      const goal = this.frameStops(still.area)
+      const { fit, t } = still.hold ?? { fit: goal, t: 1 }
+      this.fit = { h: lerp(fit.h, goal.h, t), x: lerp(fit.x, goal.x, t), y: lerp(fit.y, goal.y, t) }
+      framed = this.fit.h
+      this.camera.setViewOffset((framed * 9) / 16, framed, this.fit.x, this.fit.y, this.width, this.height)
+      this.camera.updateMatrixWorld()
+    }
     // From the window the horizon sits in the upper part of the open area, with the ground below the words.
     else if (still) this.camera.setViewOffset(this.width, this.height, 0, this.height * 0.5 - (still.area.y + still.area.height * (this.width > this.height ? 0.42 : 0.62)), this.width, this.height)
 
@@ -820,7 +901,7 @@ export class Stage {
     this.pins.forEach((pin, i) => {
       const reveal = state.stopReveal[i] ?? 0
       pin.visible = reveal > 0.001
-      pin.scale.setScalar(Math.max(0.0001, reveal * dist * 0.0135 * (still ? (0.72 * this.height) / framed : 1)))
+      pin.scale.setScalar(Math.max(0.0001, reveal * dist * 0.0135 * (still ? (0.72 * 1920 * this.unit) / framed : 1)))
     })
 
     for (const g of Object.values(this.vehicles.groups)) g.visible = false
@@ -843,7 +924,13 @@ export class Stage {
 
     drawSky(this.ctx, this.width, this.height, this.palette)
     this.ctx.drawImage(this.renderer.domElement, 0, 0, this.width, this.height)
-    if (this.film && frame && still) drawPlaceNames(this.ctx, this.film, this.palette, points, still.scale, { right: still.right, top: 0, bottom: this.height, gap: 42 * still.scale })
+    if (frame && still) {
+      const names = { right: still.right, top: 0, bottom: this.height, gap: 42 * still.scale, left: still.left }
+      const taken = this.film ? drawPlaceNames(this.ctx, this.film, this.palette, points, still.scale, state.stopReveal, names) : []
+      const { towns } = still
+      const at = towns?.picked && this.whereIs(towns.picked.unit)
+      this.townNames = towns ? drawTowns(this.ctx, this.palette, this.townPoints(), at ? { town: towns.picked!, ...at } : null, towns.grow, points, taken, still.scale, { ...names, top: towns.top, bottom: towns.bottom }) : []
+    }
     if (this.film && frame && !still) {
       const mid = this.frostMid.getContext('2d')
       const small = this.frost.getContext('2d')

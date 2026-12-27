@@ -13,6 +13,7 @@ import {
 } from '../export/settings'
 import type { Film } from '../scene/film'
 import type { Palette } from '../scene/palette'
+import { closeDialog } from './motion'
 
 interface Props {
   film: Film
@@ -36,7 +37,7 @@ interface Support {
   formats: Record<string, boolean>
 }
 
-const fileName = (title: string, extension: string) =>
+export const fileName = (title: string, extension: string) =>
   `${
     title
       .toLowerCase()
@@ -45,7 +46,7 @@ const fileName = (title: string, extension: string) =>
   }.${extension}`
 
 /** Phones can hand the file straight to Instagram, Photos or Messages. On a computer a download is what people expect. */
-const canShare = (file: File) => window.matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [file] })
+export const canShare = (file: File) => window.matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [file] })
 
 const HEADING: Record<Status['kind'], string> = {
   ready: 'Export video',
@@ -56,16 +57,18 @@ const HEADING: Record<Status['kind'], string> = {
 
 interface ChoiceProps<T extends string | number> {
   legend: string
+  /** For a choice that explains itself. The legend is still read out. */
+  plain?: boolean
   value: T
   options: readonly { value: T; label: string; disabled?: boolean }[]
   onChange: (value: T) => void
 }
 
-function Choice<T extends string | number>({ legend, value, options, onChange }: ChoiceProps<T>) {
+export function Choice<T extends string | number>({ legend, plain, value, options, onChange }: ChoiceProps<T>) {
   const name = useId()
   return (
     <fieldset className="setting">
-      <legend className="setting-label">{legend}</legend>
+      <legend className={plain ? 'visually-hidden' : 'setting-label'}>{legend}</legend>
       <div className="segmented segmented-wide">
         {options.map((o) => (
           <label key={o.value} className={o.disabled ? 'segment is-disabled' : 'segment'} title={o.disabled ? 'This browser cannot encode this option' : undefined}>
@@ -215,7 +218,7 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
             </p>
           )}
           <div className="dialog-actions">
-            <button className="button button-soft" onClick={() => dialogRef.current?.close()}>
+            <button className="button button-soft" onClick={() => void closeDialog(dialogRef.current)}>
               Not now
             </button>
             <button ref={exportRef} className="button button-primary" onClick={run} disabled={supported !== true}>
@@ -275,7 +278,7 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
             {status.message}
           </p>
           <div className="dialog-actions">
-            <button className="button button-soft" onClick={() => dialogRef.current?.close()}>
+            <button className="button button-soft" onClick={() => void closeDialog(dialogRef.current)}>
               Close
             </button>
             <button className="button button-primary" onClick={() => setStatus({ kind: 'ready' })}>

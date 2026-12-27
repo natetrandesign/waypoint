@@ -1,6 +1,6 @@
 // The words on top of the globe. Drawn on the same canvas that gets exported, so the video carries them.
 // All sizes are in 1080 x 1920 units and scaled by k, which keeps the preview and the export identical.
-import { easeOutCubic, hash01, smoothstep } from '../geo/math'
+import { clamp, easeOutCubic, hash01, smoothstep } from '../geo/math'
 import { MODE_LABEL, formatCount } from '../state/trip'
 import type { Film } from './film'
 import { type Palette, css } from './palette'
@@ -67,7 +67,7 @@ export function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number, p: 
 }
 
 /** Breaks a title into lines of display type that fit the width. */
-function wrap(ctx: CanvasRenderingContext2D, text: string, size: number, maxWidth: number): string[] {
+function fill(ctx: CanvasRenderingContext2D, text: string, size: number, maxWidth: number): string[] {
   const lines: string[] = []
   let line = ''
   for (const word of text.split(/\s+/)) {
@@ -78,6 +78,19 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, size: number, maxWidt
     } else line = next
   }
   if (line) lines.push(line)
+  return lines
+}
+
+/** The same number of lines, as even as they can be, so the last word is never left on a line of its own when it can be helped. */
+export function wrap(ctx: CanvasRenderingContext2D, text: string, size: number, maxWidth: number): string[] {
+  const widest = fill(ctx, text, size, maxWidth)
+  if (widest.length === 1) return widest
+  let lines = widest
+  for (let width = maxWidth - size / 4; width > maxWidth / 3; width -= size / 4) {
+    const next = fill(ctx, text, size, width)
+    if (next.length > widest.length || next.some((line) => displayWidth(ctx, line, size) > width)) break
+    lines = next
+  }
   return lines
 }
 
@@ -92,7 +105,7 @@ function displayWidth(ctx: CanvasRenderingContext2D, text: string, size: number)
 }
 
 /** Draws names and titles a word at a time, because not every browser can set the word gap on a canvas. */
-function displayText(ctx: CanvasRenderingContext2D, text: string, x: number, baseline: number, size: number, align: 'left' | 'center'): void {
+export function displayText(ctx: CanvasRenderingContext2D, text: string, x: number, baseline: number, size: number, align: 'left' | 'center'): void {
   const total = displayWidth(ctx, text, size)
   let left = align === 'center' ? x - total / 2 : x
   ctx.textAlign = 'left'
@@ -213,22 +226,67 @@ function streaks(ctx: CanvasRenderingContext2D, w: number, h: number, k: number,
   }
 }
 
+/** Where a name was written: its two ends, and the line it is centred on. */
+export interface NameBox {
+  x0: number
+  x1: number
+  y: number
+}
+
+interface NameArea {
+  right: number
+  top: number
+  bottom: number
+  gap: number
+  /** Given for the still maps. A name may then go to either side of its pin, whichever the route and the other names leave clear. */
+  left?: number
+}
+
+/** How much of the route runs under a name, as a count of points along the lines. Another stop's pin counts for a whole line. */
+function routeUnder(points: readonly ScreenPoint[], own: ScreenPoint, box: { x0: number; x1: number; y: number }, half: number): number {
+  const inside = (x: number, y: number) => x > box.x0 && x < box.x1 && Math.abs(y - box.y) < half
+  let under = 0
+  points.forEach((a, i) => {
+    if (inside(a.x, a.y) && Math.hypot(a.x - own.x, a.y - own.y) > 1) under += 60
+    const b = points[i + 1]
+    if (b) for (let s = 0; s <= 60; s++) if (inside(a.x + ((b.x - a.x) * s) / 60, a.y + ((b.y - a.y) * s) / 60)) under++
+  })
+  return under
+}
+
 /** The name of each place beside its pin, for a still view of the whole route. Names that would cover one another are left out. */
-export function drawPlaceNames(ctx: CanvasRenderingContext2D, film: Film, p: Palette, points: ScreenPoint[], k: number, area: { right: number; top: number; bottom: number; gap: number }): void {
+export function drawPlaceNames(ctx: CanvasRenderingContext2D, film: Film, p: Palette, points: ScreenPoint[], k: number, reveal: readonly number[], area: NameArea): NameBox[] {
   const placed: { x: number; y: number }[] = []
+  const boxes: NameBox[] = []
   const seen = new Set<string>()
+  const alpha = ctx.globalAlpha
   ctx.font = `600 ${38 * k}px ${SANS}`
   film.stops.forEach((stop, i) => {
     const pt = points[i]
     if (!pt || !pt.visible || seen.has(stop.name)) return
-    // Labels sit to the right of their pin, or to the left when they would run off the frame.
-    const flip = pt.x + area.gap + ctx.measureText(stop.name).width > area.right
-    const lx = flip ? pt.x - area.gap : pt.x + area.gap
+    const wide = ctx.measureText(stop.name).width
+    // Names sit to the right of their pin, or to the left when they would run off the frame.
+    let flip = pt.x + area.gap + wide > area.right
     const ly = pt.y - 4 * k
     if (ly < area.top || ly > area.bottom) return
-    if (placed.some((q) => Math.abs(q.x - lx) < 220 * k && Math.abs(q.y - ly) < 52 * k)) return
+    if (area.left !== undefined) {
+      const { left, right, gap } = area
+      const sides = [false, true].map((toLeft) => {
+        const box = toLeft ? { x0: pt.x - gap - wide, x1: pt.x - gap, y: ly } : { x0: pt.x + gap, x1: pt.x + gap + wide, y: ly }
+        const free = box.x0 >= left && box.x1 <= right && !boxes.some((b) => box.x0 < b.x1 + 16 * k && box.x1 > b.x0 - 16 * k && Math.abs(b.y - ly) < 46 * k)
+        return { toLeft, box, cost: free ? routeUnder(points, pt, box, 24 * k) : Infinity }
+      })
+      const best = sides[1].cost < sides[0].cost ? sides[1] : sides[0]
+      if (best.cost === Infinity) return
+      flip = best.toLeft
+      boxes.push(best.box)
+    }
+    const lx = flip ? pt.x - area.gap : pt.x + area.gap
+    if (area.left === undefined && placed.some((q) => Math.abs(q.x - lx) < 220 * k && Math.abs(q.y - ly) < 52 * k)) return
     seen.add(stop.name)
     placed.push({ x: lx, y: ly })
+    // A name comes up with its pin.
+    ctx.globalAlpha = alpha * clamp(reveal[i], 0, 1)
     ctx.textAlign = flip ? 'right' : 'left'
     ctx.textBaseline = 'middle'
     ctx.lineJoin = 'round'
@@ -237,7 +295,89 @@ export function drawPlaceNames(ctx: CanvasRenderingContext2D, film: Film, p: Pal
     ctx.strokeText(stop.name, lx, ly)
     ctx.fillStyle = css(p.text)
     ctx.fillText(stop.name, lx, ly)
+    ctx.globalAlpha = alpha
   })
+  return boxes
+}
+
+/** The most towns named at once. More would hide the map they are on. */
+const TOWN_NAMES = 10
+
+export interface TownPoint<T> {
+  town: T
+  x: number
+  y: number
+}
+
+/**
+ * Names the largest towns in view, quietly, so there is something to aim at. They keep clear of the route, its own
+ * names and one another. The one that was tapped has a ring and is always named. Returns where each name went.
+ */
+export function drawTowns<T extends { name: string }>(ctx: CanvasRenderingContext2D, p: Palette, towns: Iterable<TownPoint<T>>, picked: TownPoint<T> | null, grow: number, points: readonly ScreenPoint[], taken: readonly NameBox[], k: number, area: Required<NameArea>): (NameBox & { town: T })[] {
+  const placed: (NameBox & { town: T })[] = []
+  const boxes: NameBox[] = [...taken]
+  const alpha = ctx.globalAlpha
+  const name = (at: TownPoint<T>, chosen: boolean) => {
+    ctx.font = `${chosen ? 600 : 450} ${38 * k}px ${SANS}`
+    const wide = ctx.measureText(at.town.name).width
+    const gap = chosen ? area.gap : 22 * k
+    const sides: { align: CanvasTextAlign; x: number; box: NameBox }[] = [
+      { align: 'left', x: at.x + gap, box: { x0: at.x + gap, x1: at.x + gap + wide, y: at.y } },
+      { align: 'right', x: at.x - gap, box: { x0: at.x - gap - wide, x1: at.x - gap, y: at.y } },
+    ]
+    // The one that was tapped is always named, so it can also have its name over its ring.
+    if (chosen) sides.push({ align: 'center', x: at.x, box: { x0: at.x - wide / 2, x1: at.x + wide / 2, y: at.y - 76 * k } })
+    const own = { x: at.x, y: at.y, visible: true }
+    const inside = ({ box }: (typeof sides)[number]) => box.x0 >= area.left && box.x1 <= area.right
+    const apart = (s: (typeof sides)[number]) => inside(s) && !boxes.some((b) => s.box.x0 < b.x1 + 48 * k && s.box.x1 > b.x0 - 48 * k && Math.abs(b.y - s.box.y) < 72 * k)
+    const free = (s: (typeof sides)[number]) => apart(s) && routeUnder(points, own, s.box, 28 * k) === 0
+    // The one that was tapped may lie across the route, but not across another name if that can be helped.
+    const side = sides.find(free) ?? (chosen ? (sides.find(apart) ?? sides.find(inside) ?? sides[0]) : undefined)
+    if (!side) return
+    boxes.push(side.box)
+    placed.push({ ...side.box, town: at.town })
+    ctx.globalAlpha = alpha * (chosen ? grow : 1)
+    ctx.textAlign = side.align
+    ctx.textBaseline = 'middle'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 13 * k
+    ctx.strokeStyle = css(p.scrim, chosen ? 0.9 : 0.7)
+    ctx.strokeText(at.town.name, side.x, side.box.y)
+    ctx.fillStyle = css(p.text, chosen ? 1 : 0.86)
+    ctx.fillText(at.town.name, side.x, side.box.y)
+    if (!chosen) {
+      ctx.beginPath()
+      ctx.arc(at.x, at.y, 6 * k, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = alpha
+  }
+  if (picked) {
+    // A stop's own pin already carries its name.
+    if (!points.some((q) => q.visible && Math.hypot(q.x - picked.x, q.y - picked.y) < 24 * k)) name(picked, true)
+    ctx.beginPath()
+    ctx.arc(picked.x, picked.y, (44 - 18 * grow) * k, 0, Math.PI * 2)
+    ctx.globalAlpha = alpha * grow
+    ctx.lineWidth = 15 * k
+    ctx.strokeStyle = css(p.scrim, 0.9)
+    ctx.stroke()
+    ctx.lineWidth = 7 * k
+    ctx.strokeStyle = css(p.text)
+    ctx.stroke()
+    ctx.globalAlpha = alpha
+  }
+  const most = placed.length + TOWN_NAMES
+  const seen: TownPoint<T>[] = picked ? [picked] : []
+  for (const at of towns) {
+    if (placed.length >= most) break
+    if (at.town === picked?.town || at.y < area.top || at.y > area.bottom) continue
+    if (points.some((q) => q.visible && Math.hypot(q.x - at.x, q.y - at.y) < 60 * k)) continue
+    // A suburb waits until the map is near enough to tell it from its city.
+    if (seen.some((q) => Math.hypot(q.x - at.x, q.y - at.y) < 80 * k)) continue
+    seen.push(at)
+    name(at, false)
+  }
+  return placed
 }
 
 export function drawOverlay(
@@ -396,7 +536,7 @@ export function drawOverlay(
     card(246, film.dateRange ? 362 + lines.length * 90 : 314 + lines.length * 90, state.outroAlpha, edge, cardWidth, outroTint)
     // The totals card ends at 1632, above the bottom 15% where Instagram draws its own interface.
     card(film.totalMiles > 0 ? 1164 : 1534, 1632, state.outroAlpha, edge, cardWidth, outroTint)
-    drawPlaceNames(ctx, film, p, points, k, { right: w - margin * 0.5, top: labelTop, bottom: labelBottom, gap: 30 * k })
+    drawPlaceNames(ctx, film, p, points, k, state.stopReveal, { right: w - margin * 0.5, top: labelTop, bottom: labelBottom, gap: 30 * k })
 
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'

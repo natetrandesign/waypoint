@@ -35,7 +35,12 @@
   --well: oklch(0.1 0.03 264 / 0.4);
   --rule: oklch(0.9 0.03 250 / 0.22);
 
-  /* The eight point grid. Every margin, padding and gap in this file is one of these. */
+  /*
+    Apple's layout grid, as measured from UIKit. --margin is the screen's own: 16, and 20 from 414 wide. --inset is where
+    content starts inside a panel. Every other padding and gap is on the eight point grid.
+  */
+  --margin: 16px;
+  --inset: 20px;
   --g1: 8px;
   --g2: 16px;
   --g3: 24px;
@@ -46,11 +51,12 @@
   --pin: 24px;
 
   /*
-    Corners follow Apple's three shapes. A panel has a fixed corner. What is inside it shares that corner's centre, so its
-    corner is the panel's less the space between them. A capsule is for a control that stands alone on the map.
+    Corners follow Apple's three shapes. Every button is a capsule, as every UIKit button is, and so are search, tabs and
+    segmented controls. A panel has the fixed corner of a grouped section. A box inside a panel shares that corner's centre,
+    so its corner is the panel's less the space between them, and at least 8.
   */
-  --r-panel: 24px;
-  --r-nested: calc(var(--r-panel) - var(--g2));
+  --r-panel: 26px;
+  --r-nested: max(8px, calc(var(--r-panel) - var(--inset)));
   --r-nested-close: calc(var(--r-panel) - var(--g1));
   --r-capsule: 999px;
 
@@ -67,8 +73,20 @@
   /* Piazzolla's own space is narrow enough at large sizes that two words can read as one. */
   --display-gap: 0.1em;
   --sans: 'Archivo Variable', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+
+  /*
+    Motion is calm and never goes past its mark. Three times and two curves, with the same values in motion.ts. --ease is
+    for things that arrive. --ease-move is for things that go from one place on screen to another. What leaves is quicker.
+  */
+  --quick: 160ms;
+  --standard: 320ms;
+  --slow: 560ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-leave: cubic-bezier(0.4, 0, 1, 1);
 }
+
+@media (min-width: 414px) { :root { --margin: 20px; } }
 
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 [hidden] { display: none !important; }
@@ -90,7 +108,7 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 }
 
 /* The first layer of glass, and everything that is made of it. */
-.search-field, .search-added, .results, .itinerary, .route-panel, .empty-panel, .preview, .viewtabs, .dialog, .tune {
+.search-field, .search-added, .results, .itinerary, .map-panel, .map-hint, .empty-panel, .preview, .viewtabs, .dialog, .tune {
   background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-edge), var(--glass-shadow);
 }
@@ -100,22 +118,23 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 .hero-canvas { display: block; width: 100%; height: 100%; }
 .hero .notice { position: absolute; left: 50%; bottom: var(--g3); transform: translateX(-50%); }
 .app { position: relative; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
-.topbar { position: relative; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: var(--g2); padding: calc(var(--g2) + env(safe-area-inset-top)) var(--g3) var(--g2); }
+.topbar { position: relative; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: var(--g2); padding: calc(var(--g2) + env(safe-area-inset-top)) var(--margin) var(--g2); }
+.exports { display: flex; gap: var(--g1); }
+/* Over the open map, so it is glass and not a pane laid on glass. */
+.button-glass { background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--glass-shadow); color: var(--ink); }
 .wordmark { display: flex; align-items: baseline; gap: var(--g2); text-shadow: 0 0 2px var(--night), 0 1px 4px var(--night), 0 1px 16px var(--night); }
 .wordmark-name { margin: 0; font-family: var(--display); font-weight: 750; font-size: var(--t-name); line-height: 24px; }
 .wordmark-note { font-size: var(--t-small); color: var(--ink-soft); }
-.workspace { position: relative; display: grid; grid-template-columns: minmax(336px, 384px) minmax(0, 1fr); gap: var(--g3); padding: 0 var(--g3) calc(var(--g3) + env(safe-area-inset-bottom)); min-height: 0; pointer-events: none; }
+.workspace { position: relative; display: grid; grid-template-columns: minmax(336px, 384px) minmax(0, 1fr); gap: var(--margin); padding: 0 var(--margin) calc(var(--margin) + env(safe-area-inset-bottom)); min-height: 0; pointer-events: none; }
 .workspace > * > * { pointer-events: auto; }
 
 /* Buttons */
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--g1);
-  height: var(--control); padding: 0 var(--g2); border: 0; border-radius: var(--r-nested);
+  height: var(--control); padding: 0 var(--g2); border: 0; border-radius: var(--r-capsule);
   font-size: var(--t-body); font-weight: 600; line-height: 24px; text-decoration: none; cursor: pointer; white-space: nowrap;
   transition: background-color 160ms var(--ease), color 160ms var(--ease), transform 160ms var(--ease), opacity 160ms var(--ease);
 }
-/* Export stands alone at the edge of the screen. */
-.topbar .button { border-radius: var(--r-capsule); }
 .button:active:not(:disabled) { transform: scale(0.97); }
 .button:disabled { opacity: 0.45; cursor: not-allowed; }
 .button-primary { background: var(--paper); color: var(--navy); }
@@ -123,8 +142,10 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 .button-quiet { background: transparent; color: var(--ink-soft); }
 .button-round { width: var(--control); padding: 0; background: var(--lime); color: var(--navy); flex: none; }
 .button-round.button-soft { background: var(--raised); color: var(--ink); }
+/* Play and pause trade places. */
+.button-round > svg { animation: swap var(--quick) var(--ease); }
 .icon-button {
-  display: grid; place-items: center; width: var(--control); height: var(--control); flex: none; border: 0; padding: 0; border-radius: var(--r-nested);
+  display: grid; place-items: center; width: var(--control); height: var(--control); flex: none; border: 0; padding: 0; border-radius: var(--r-capsule);
   background: transparent; color: var(--ink-soft); cursor: pointer; transition: background-color 160ms var(--ease), color 160ms var(--ease);
 }
 @media (hover: hover) {
@@ -154,18 +175,21 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 /* Before there is a trip, the question is the only thing on the map. What helps to answer it is on glass below. */
 .empty { display: flex; flex-direction: column; gap: var(--g3); margin-top: auto; }
 /* Town lights pass behind these words, so they carry their own patch of night. */
+.empty > * { animation: rise var(--slow) var(--ease) backwards; }
+.empty-panel { animation-delay: 80ms; }
 .empty h2 { text-shadow: 0 0 2px var(--night), 0 0 4px var(--night), 0 0 8px var(--night), 0 0 24px var(--night); }
-.empty-panel { display: flex; flex-direction: column; gap: var(--g2); padding: var(--g2); border-radius: var(--r-panel); }
+.empty-panel { display: flex; flex-direction: column; gap: var(--g2); padding: var(--inset); border-radius: var(--r-panel); }
 .empty-actions { display: flex; flex-wrap: wrap; gap: var(--g1); }
 
 /*
   The itinerary is the route again, as a line of stops. The open stop is the largest thing in it, and it is the only one
   with controls. The other stops are names on the line.
 */
-.itinerary { display: flex; flex-direction: column; gap: var(--g1); min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--g1) var(--g2) var(--g2); border-radius: var(--r-panel); }
+.itinerary { display: flex; flex-direction: column; gap: var(--g1); min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--g1) var(--inset) var(--inset); border-radius: var(--r-panel); }
 .itinerary > * { flex: none; }
 .itinerary-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--g2); }
 .itinerary-head .field-title { flex: 1 1 160px; min-width: 0; }
+.trip-total { margin-top: calc(-1 * var(--g1)); padding-bottom: var(--g1); font-size: var(--t-small); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .itinerary-clear { display: flex; flex-wrap: wrap; align-items: center; gap: var(--g1); }
 /* A bare word ends on the panel's inner edge itself. Its press area reaches past it. */
 .itinerary-clear .button-quiet { margin-right: calc(-1 * var(--g2)); }
@@ -177,6 +201,7 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 .station-pin {
   position: relative; display: grid; place-items: center; width: var(--pin); height: var(--pin); flex: none; border-radius: var(--r-capsule);
   background: var(--navy); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule); font-size: var(--t-small); font-weight: 600; font-variant-numeric: tabular-nums;
+  transition: background-color var(--standard) var(--ease), color var(--standard) var(--ease);
 }
 .station-name { flex: 1; min-width: 0; font-family: var(--display); word-spacing: var(--display-gap); font-weight: 650; font-size: var(--t-name); line-height: 24px; overflow-wrap: anywhere; }
 [aria-current] > .station-pin { background: var(--lime); color: var(--navy); box-shadow: none; }
@@ -192,32 +217,48 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 .station-way { display: flex; align-items: center; gap: var(--g1); min-height: 24px; padding-left: calc(var(--pin) + var(--g2)); font-size: var(--t-small); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .station-way:empty { min-height: var(--g2); }
 
+/* The other stops make room first, then what is inside comes in. */
+.open-stop { animation: drop var(--standard) 80ms var(--ease) backwards; }
 .open-stop { display: flex; flex-direction: column; gap: var(--g2); padding: 0 0 var(--g1) calc(var(--pin) + var(--g2)); }
 .open-stop-tools { display: flex; gap: var(--g1); }
 /* The bin is drawn on the panel's inner edge. Its press area reaches past it. */
 .open-stop-tools .icon-button { margin-left: auto; margin-right: calc((var(--control) - 16px) / -2); }
-.line-end { color: var(--ink-soft); }
+.line-end, .way-in > p { color: var(--ink-soft); }
+.way-in { display: flex; flex-direction: column; gap: var(--g1); }
 .stop-country { color: var(--ink-soft); }
 .leg { display: flex; flex-wrap: wrap; align-items: center; gap: var(--g1) var(--g2); }
 .leg-distance { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 .leg-warning { flex-basis: 100%; color: var(--warn-ink); }
 
-.segmented { display: inline-flex; margin: 0; padding: 0; border: 0; border-radius: var(--r-nested); background: var(--well); min-width: 0; }
+.segmented { display: inline-flex; margin: 0; padding: 0; border: 0; border-radius: var(--r-capsule); background: var(--well); min-width: 0; }
 .segment { position: relative; cursor: pointer; }
 .segment input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .segment > span {
   display: inline-flex; align-items: center; justify-content: center; height: var(--control); padding: 0 var(--g2);
-  border-radius: var(--r-nested); font-weight: 600; color: var(--ink-soft); transition: background-color 180ms var(--ease), color 180ms var(--ease);
+  border-radius: var(--r-capsule); font-weight: 600; color: var(--ink-soft); transition: color var(--standard) var(--ease);
 }
+/* One pane slides under the choices. Every choice is the same width, so it moves by its own width. */
+.segmented { position: relative; --n: 2; --at: 0; }
+.segmented:has(.segment:nth-of-type(3)) { --n: 3; }
+.segmented:has(.segment:nth-of-type(4)) { --n: 4; }
+.segmented:has(.segment:nth-of-type(2) :checked) { --at: 1; }
+.segmented:has(.segment:nth-of-type(3) :checked) { --at: 2; }
+.segmented:has(.segment:nth-of-type(4) :checked) { --at: 3; }
+.segmented::before {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: calc(100% / var(--n)); border-radius: var(--r-capsule); background: var(--raised-hover); box-shadow: inset 0 0 0 1px var(--rule);
+  transform: translateX(calc(100% * var(--at))); transition: transform var(--standard) var(--ease-move);
+}
+.segmented-icons::before { background: var(--lime); box-shadow: none; }
 @media (hover: hover) { .segment:not(.is-disabled):hover > span { color: var(--ink); } }
-.segment input:checked + span { background: var(--raised-hover); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule); }
+.segment > span { position: relative; }
+.segment input:checked + span { color: var(--ink); }
 .segment input:focus-visible + span { outline: 2px solid var(--lime); outline-offset: 2px; }
 .segmented-icons .segment > span { width: var(--control); padding: 0; }
-.segmented-icons .segment input:checked + span { background: var(--lime); color: var(--navy); box-shadow: none; }
+.segmented-icons .segment input:checked + span { color: var(--navy); }
 
 /* Adding the next stop is the main job, so the field is always at the top. */
 .search { position: relative; z-index: 3; display: flex; flex-direction: column; gap: var(--g1); }
-.search-field { display: flex; align-items: center; gap: var(--g1); height: 48px; padding: 0 var(--g2); border-radius: var(--r-capsule); color: var(--ink-soft); }
+.search-field { display: flex; align-items: center; gap: var(--g1); height: 48px; padding: 0 var(--g2) 0 var(--inset); border-radius: var(--r-capsule); color: var(--ink-soft); }
 /* The field is ready to type in from the start, so its ring is plain. Lime would pull the eye off the question. */
 .search-field:focus-within { box-shadow: inset 0 0 0 2px var(--ink-soft), var(--glass-shadow); }
 .search-field input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--ink); outline: none; }
@@ -227,15 +268,16 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
   border: 0; border-radius: var(--r-capsule); background: transparent; color: var(--ink); cursor: pointer; transition: background-color 160ms var(--ease);
 }
 @media (hover: hover) { .search-voice:hover { background: var(--raised-hover); } }
-.search-added { align-self: flex-start; padding: var(--g1) var(--g2); border-radius: var(--r-capsule); font-size: var(--t-small); font-weight: 600; }
+.search-added { align-self: flex-start; padding: var(--g1) var(--g2); border-radius: var(--r-capsule); font-size: var(--t-small); font-weight: 600; animation: rise var(--standard) var(--ease); }
 .results { position: absolute; top: calc(100% + var(--g1)); left: 0; right: 0; list-style: none; margin: 0; padding: var(--g1); border-radius: var(--r-panel); max-height: calc(100dvh - 160px); overflow-y: auto; }
 /* It opens over the list and over words on the map, so it is the darkest glass. */
+.results { animation: drop 240ms var(--ease); }
 .results { background: color-mix(in oklab, var(--night) 90%, transparent); }
-.result { display: flex; align-items: center; justify-content: space-between; gap: var(--g2); min-height: var(--control); padding: var(--g1); border-radius: var(--r-nested-close); cursor: pointer; }
+.result { display: flex; align-items: center; justify-content: space-between; gap: var(--g2); min-height: var(--control); padding: var(--g1) calc(var(--inset) - var(--g1)); border-radius: var(--r-nested-close); cursor: pointer; }
 .result.is-active { background: var(--raised-hover); }
 .result-name { font-weight: 600; }
 .result-country { font-size: var(--t-small); color: var(--ink-soft); text-align: right; }
-.results-empty { padding: var(--g1); color: var(--ink-soft); }
+.results-empty { padding: var(--g1) calc(var(--inset) - var(--g1)); color: var(--ink-soft); }
 
 /* Voice planning */
 .voice-box { min-height: 128px; padding: var(--g2); border-radius: var(--r-nested); background: var(--well); }
@@ -250,6 +292,12 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 .voice-text { width: 100%; padding: var(--g2); border: 0; border-radius: var(--r-nested); background: var(--well); color: var(--ink); resize: none; }
 .voice-text::placeholder { font-style: italic; }
 .voice-route { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+/* What was heard is read back a stop at a time. */
+.voice-route > li { animation: rise var(--standard) var(--ease) backwards; }
+.voice-route > li:nth-child(2) { animation-delay: 60ms; }
+.voice-route > li:nth-child(3) { animation-delay: 120ms; }
+.voice-route > li:nth-child(4) { animation-delay: 180ms; }
+.voice-route > li:nth-child(n + 5) { animation-delay: 240ms; }
 .voice-stop { position: relative; display: flex; align-items: flex-start; gap: var(--g2); }
 .stop-number { display: grid; place-items: center; width: var(--pin); height: var(--pin); flex: none; border-radius: var(--r-capsule); background: var(--navy); box-shadow: inset 0 0 0 1px var(--rule); font-size: var(--t-small); font-weight: 600; font-variant-numeric: tabular-nums; }
 .stop-place { display: flex; flex-direction: column; min-width: 0; flex: 1; }
@@ -273,11 +321,13 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 .app[data-stops='none'] .stagepane { visibility: hidden; }
 .preview {
   /* As tall as the window allows, but never so wide that it covers the list or the map between them. */
-  --film-h: min(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--g3) - 2 * var(--g2) - var(--g1) - 2 * var(--control), 30vw * 16 / 9);
-  position: relative; display: flex; flex-direction: column; gap: var(--g1); width: calc(max(272px, var(--film-h) * 9 / 16) + 2 * var(--g2)); align-self: flex-start; padding: var(--g2); border-radius: var(--r-panel); isolation: isolate;
+  --film-h: min(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--margin) - 2 * var(--inset) - var(--g1) - 2 * var(--control), 30vw * 16 / 9);
+  position: relative; display: flex; flex-direction: column; gap: var(--g1); width: calc(max(272px, var(--film-h) * 9 / 16) + 2 * var(--inset)); align-self: flex-start; padding: var(--inset); border-radius: var(--r-panel); isolation: isolate;
 }
 .film-light { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; border-radius: inherit; filter: blur(32px) saturate(1.4) brightness(0.5); opacity: 0.6; clip-path: inset(0 round var(--r-panel)); pointer-events: none; }
 .preview-frame { position: relative; align-self: center; flex: none; height: var(--film-h); aspect-ratio: 9 / 16; overflow: hidden; border-radius: var(--r-nested); background: var(--night); box-shadow: 0 0 0 1px var(--rule); }
+/* The first picture comes up out of the dark. */
+.preview-canvas, .hero-canvas { animation: fade var(--slow) var(--ease) backwards; }
 .preview-canvas { display: block; width: 100%; height: 100%; }
 .preview-loading, .preview-hint { position: absolute; left: 0; right: 0; margin: 0; padding: var(--g2); text-align: center; font-weight: 600; pointer-events: none; }
 .preview-loading { top: 50%; }
@@ -305,27 +355,45 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 .scrubber:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* Dialogs */
-.dialog { width: min(416px, calc(100vw - 2 * var(--g2))); max-height: calc(100dvh - 2 * var(--g2)); overflow-y: auto; padding: var(--g3); border: 0; border-radius: var(--r-panel); color: var(--ink); }
+.dialog { width: min(416px, calc(100vw - 2 * var(--g2))); max-height: calc(100dvh - 2 * var(--g2)); overflow-y: auto; padding: var(--inset); border: 0; border-radius: var(--r-panel); color: var(--ink); }
 /* A dialog too tall for the screen scrolls. Its parts are not squeezed. */
 .dialog > * { flex-shrink: 0; }
-.dialog::backdrop { background: oklch(0.1 0.03 264 / 0.5); }
-.dialog[open] { display: flex; flex-direction: column; gap: var(--g2); animation: rise 260ms var(--ease); }
+.dialog::backdrop { background: oklch(0.1 0.03 264 / 0.5); animation: fade var(--standard) var(--ease); }
+.dialog[open] { display: flex; flex-direction: column; gap: var(--g2); animation: sheet 400ms var(--ease); }
+/* A new step in a dialog comes up into place under the heading. */
+.dialog > :not(.dialog-title) { animation: rise var(--standard) var(--ease) backwards; }
+.dialog.is-leaving { animation: sheet-leave 200ms var(--ease-leave) forwards; }
+.dialog.is-leaving::backdrop { animation: fade 200ms var(--ease-leave) reverse forwards; }
 .dialog-note { font-size: var(--t-small); color: var(--ink-soft); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: var(--g1); flex-wrap: wrap; }
 .dialog-size { text-align: center; }
+.dialog > .dialog-video { animation: settle var(--slow) var(--ease); }
 .dialog-video { height: min(320px, 40dvh); align-self: center; aspect-ratio: 9 / 16; border-radius: var(--r-nested); background: var(--night); }
 .progress { width: 100%; height: 8px; border: 0; border-radius: var(--r-capsule); overflow: hidden; background: var(--well); -webkit-appearance: none; appearance: none; }
 .progress::-webkit-progress-bar { background: var(--well); }
 .progress::-webkit-progress-value { background: var(--lime); border-radius: var(--r-capsule); }
 .progress::-moz-progress-bar { background: var(--lime); }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes swap { from { opacity: 0; transform: scale(0.7); } }
+@keyframes settle { from { opacity: 0; transform: scale(0.94); } }
+@keyframes sheet { from { opacity: 0; transform: translateY(48px); } }
+@keyframes sheet-leave { to { opacity: 0; transform: translateY(32px); } }
+
+/* The picture before it leaves. It fades over the next one. See motion.ts. */
+.still { position: fixed; z-index: 0; pointer-events: none; }
+
+/* The photo is shown whole, in a space that does not change with its shape. */
+.photo { display: grid; place-items: center; height: min(320px, 40dvh); color: var(--ink-soft); }
+.photo img { display: block; width: auto; height: auto; max-width: 100%; max-height: min(320px, 40dvh); border-radius: var(--r-nested); animation: settle var(--slow) var(--ease); }
 
 /* Export settings. Groups are set apart by space alone. */
 .settings { display: flex; flex-direction: column; gap: var(--g2); }
 .setting { margin: 0; padding: 0; border: 0; min-width: 0; }
 .setting-label { padding: 0 0 var(--g1); color: var(--ink-soft); }
 .segmented-wide { display: flex; }
-.segmented-wide .segment { flex: 1; }
+.segmented-wide .segment { flex: 1 1 0; min-width: 0; }
 .segmented-wide .segment > span { width: 100%; padding: 0 var(--g1); }
 .segment.is-disabled, .segment.is-disabled input { cursor: not-allowed; }
 .segment.is-disabled > span { opacity: 0.45; }
@@ -333,7 +401,7 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 .dialog-summary { font-family: var(--display); word-spacing: var(--display-gap); font-weight: 650; font-size: var(--t-name); font-variant-numeric: tabular-nums; }
 
 /* Error screen. The map may be what failed, so it does not need one. */
-.crash { position: relative; z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: var(--g2); height: 100dvh; overflow-y: auto; padding: calc(var(--g4) + env(safe-area-inset-top)) var(--g3) var(--g4); background: var(--night); }
+.crash { position: relative; z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: var(--g2); height: 100dvh; overflow-y: auto; padding: calc(var(--g4) + env(safe-area-inset-top)) var(--margin) var(--g4); background: var(--night); }
 .crash h1 { margin: 0; font-family: var(--display); word-spacing: var(--display-gap); font-weight: 750; font-size: var(--t-focal); line-height: 40px; letter-spacing: -0.01em; }
 .crash p { max-width: 40ch; }
 .crash-note { color: var(--ink-soft); }
@@ -341,74 +409,114 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 
 /* Tuning tool */
 @media (min-width: 901px) and (min-height: 501px) { .workspace:has(.tune) { grid-template-columns: minmax(336px, 384px) minmax(0, 1fr) auto; } }
-.tune { width: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--g2); padding: var(--g2); border-radius: var(--r-panel); pointer-events: auto; }
+.tune { width: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--g2); padding: var(--inset); border-radius: var(--r-panel); pointer-events: auto; }
 .tune .field > span { display: flex; justify-content: space-between; }
 .tune-actions { display: flex; flex-wrap: wrap; gap: var(--g1); }
 
 /*
   The phone is the first screen this is used on. Nothing scrolls but the list of cities, inside its own glass.
-  Every piece of glass starts and ends 16 from the edge of the screen, and what is on it starts 16 further in.
+  Every piece of glass starts and ends on the screen's margin, and what is on it starts 20 further in.
 */
 .viewtabs { display: none; }
 @media (max-width: 900px), (max-height: 500px) {
   :root {
-    --edge-l: max(var(--g2), env(safe-area-inset-left));
-    --edge-r: max(var(--g2), env(safe-area-inset-right));
+    --edge-l: max(var(--margin), env(safe-area-inset-left));
+    --edge-r: max(var(--margin), env(safe-area-inset-right));
     --top: calc(64px + env(safe-area-inset-top));
     /* The tabs, the space under them and the space above them. */
     --foot: calc(48px + 2 * var(--g2) + env(safe-area-inset-bottom));
   }
-  .app { display: block; }
-  .topbar { position: absolute; inset: 0 0 auto; height: var(--top); padding: calc(var(--g1) + env(safe-area-inset-top)) var(--edge-r) var(--g1) calc(var(--edge-l) + var(--g2)); }
-  .wordmark-note, .wide-only { display: none; }
-  /* Export belongs to the video. */
-  .app:not([data-view='video']) .topbar .button-primary { display: none; }
+  /* The screens to the left and right wait just past the edges. Without this the page would be wider than the phone. */
+  .app { display: block; overflow: clip; }
+  .topbar { position: absolute; inset: 0 0 auto; height: var(--top); padding: calc(var(--g1) + env(safe-area-inset-top)) var(--edge-r) var(--g1) calc(var(--edge-l) + var(--inset)); }
+  .wordmark-note { display: none; }
+  /* On Share the choice takes the name's place, so the film and the photo keep their height. */
+  .exports, .share-choice { animation: fade var(--standard) var(--ease); }
+  .topbar:has(.share-choice) { padding-left: var(--edge-l); }
+  .share-choice .segmented { width: 152px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--glass-shadow); }
 
   /* Where you are is a lighter pane in the tray. It is not the brightest thing on any screen. */
   .viewtabs { position: fixed; z-index: 4; left: var(--edge-l); right: var(--edge-r); bottom: calc(var(--g2) + env(safe-area-inset-bottom)); display: flex; border-radius: var(--r-capsule); }
-  .viewtab { flex: 1; height: 48px; padding: 0; border: 0; border-radius: var(--r-capsule); background: transparent; font-weight: 600; color: var(--ink-soft); cursor: pointer; transition: background-color 220ms var(--ease), color 220ms var(--ease); }
-  .viewtab[aria-pressed='true'] { color: var(--ink); background: var(--raised-hover); box-shadow: inset 0 0 0 1px var(--rule); }
+  .viewtab { flex: 1; height: 48px; padding: 0; border: 0; border-radius: var(--r-capsule); background: transparent; font-weight: 600; color: var(--ink-soft); cursor: pointer; position: relative; transition: color var(--standard) var(--ease); }
+  .viewtab[aria-pressed='true'] { color: var(--ink); }
+  .viewtabs::before {
+    content: ''; position: absolute; inset: 0 auto 0 0; width: calc(100% / 3); border-radius: var(--r-capsule); background: var(--raised-hover); box-shadow: inset 0 0 0 1px var(--rule);
+    transition: transform var(--standard) var(--ease-move);
+  }
+  .app[data-view='cities'] .viewtabs::before { transform: translateX(100%); }
+  .app[data-view='share'] .viewtabs::before { transform: translateX(200%); }
+
+  /*
+    The three screens lie side by side in the order of the tabs. The one that leaves goes to its own side, quickly. The one
+    that arrives comes from its side, a moment later, so the two are never read at once.
+  */
+  [data-screen] { transition: opacity var(--standard) 120ms var(--ease), transform 400ms 120ms var(--ease), visibility 0s; }
+  .app:not([data-view='map']) [data-screen='map'], .app:not([data-view='cities']) [data-screen='cities'] {
+    opacity: 0; visibility: hidden; transition: opacity var(--quick) var(--ease-leave), transform var(--quick) var(--ease-leave), visibility 0s var(--quick);
+  }
+  .app:not([data-view='map']) [data-screen='map'], .app[data-view='share'] [data-screen='cities'] { transform: translateX(-40px); }
+  .app[data-view='map'] [data-screen='cities'] { transform: translateX(40px); }
 
   .workspace { position: static; display: block; padding: 0; }
   .editor { position: absolute; z-index: 1; inset: var(--top) var(--edge-r) var(--foot) var(--edge-l); pointer-events: none; }
-  .app[data-view='video'] .editor { display: none; }
-  .route-panel { margin-top: auto; padding: var(--g2); border-radius: var(--r-panel); }
-  .route-panel p { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-  /* On Route the name of the trip is the first thing to read, right after the route itself. */
-  .route-panel .title-grow > :is(span, textarea) { padding: 0; font-size: var(--t-focal); font-weight: 750; line-height: 40px; letter-spacing: -0.01em; color: var(--ink); }
-  /* A trip with no name of its own is called by its cities. That is its name here, not a hint. */
-  .route-panel ::placeholder { color: var(--ink); }
-  .empty h2 { padding: 0 var(--g2); max-width: 10em; }
+  /* The map is moved and tapped by hand, so the browser leaves the gestures alone. */
+  .app[data-view='map'] .preview-frame { touch-action: none; }
+  .map-panel { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: var(--g2); padding: var(--inset); border-radius: var(--r-panel); animation: rise var(--standard) var(--ease); }
+  .map-panel h2 + p { margin-top: calc(-1 * var(--g1)); }
+  .map-panel > div > h2 + p { margin-top: var(--g1); }
+  .map-panel p { text-wrap: balance; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .map-actions { display: flex; gap: var(--g1); }
+  .map-actions .button { flex: 1 1 auto; padding: 0 var(--g2); }
+  .map-hint { position: absolute; left: 0; bottom: 0; padding: var(--g1) var(--g2); border-radius: var(--r-capsule); font-weight: 600; pointer-events: none; animation: rise var(--standard) var(--ease); }
+  .empty h2 { padding: 0 var(--inset); max-width: 10em; }
   .empty, .empty-panel { min-height: 0; }
   .empty-panel { overflow-y: auto; }
-  .empty-actions .button { flex: 1; }
+  /* A pair of buttons shares the row. The words are centred, so the sides need no more than 8. */
+  .empty-actions .button, .itinerary-clear:has(p) .button { flex: 1; padding: 0 var(--g1); }
   /* While cities are being matched, the opening question steps aside. */
   .search:has(.results) ~ .empty { display: none; }
 
-  /* The map is drawn by the film's stage, so on Route and Cities that stage is the whole screen and has no glass of its own. */
-  .stagepane, .app[data-stops='none'] .stagepane { position: fixed; inset: 0; z-index: 0; display: block; visibility: visible; }
-  .app:not([data-view='video']) .preview { position: static; width: auto; height: auto; padding: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; isolation: auto; }
-  .app:not([data-view='video']) .preview-frame { position: absolute; inset: 0; align-self: stretch; width: auto; height: auto; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
-  .app:not([data-view='video']) :is(.controls, .film-light, .preview-hint) { display: none; }
+  /* The map is drawn by the film's stage, so on Map and Cities that stage is the whole screen and has no glass of its own. */
+  .stagepane, .app[data-stops='none'] .stagepane { position: fixed; inset: 0; z-index: 0; display: block; visibility: visible; overflow: clip; }
+  .app:not([data-view='share']) .preview { position: static; width: auto; height: auto; padding: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; isolation: auto; }
+  .app:not([data-view='share']) .preview-frame { position: absolute; inset: 0; align-self: stretch; width: auto; height: auto; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+  .app:not([data-view='share']) :is(.controls, .film-light, .preview-hint, .preview-loading) { display: none; }
 
-  /* Video: the film as large as the screen allows, its own light filling the rest, and the controls on glass under it. */
-  .app[data-view='video'] .preview {
-    --film-h: calc(100dvh - var(--top) - var(--foot) - 2 * var(--control) - 2 * var(--g1) - var(--g2));
+  /*
+    Share: the film, lit by itself, with clear space all round it, and the controls on glass under it. The panel is two rows
+    of 48 with 8 between them and 16 above and below, for a video and for a photo. The film gets what is left.
+  */
+  .app[data-view='share'] .preview {
+    --panel-h: calc(2 * var(--control) + var(--g1) + 2 * var(--g2));
+    --film-h: calc(100dvh - var(--top) - var(--foot) - var(--panel-h) - var(--g2) - var(--g3));
     --film-w: min(100vw - var(--edge-l) - var(--edge-r), var(--film-h) * 9 / 16);
-    position: static; align-items: stretch; gap: var(--g2); width: 100%; height: 100%; padding: var(--top) var(--edge-r) var(--foot) var(--edge-l); border-radius: 0;
+    position: static; align-items: stretch; gap: var(--g3); width: 100%; height: 100%; padding: calc(var(--top) + var(--g2)) var(--edge-r) var(--foot) var(--edge-l); border-radius: 0;
     background: var(--night); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; isolation: auto;
   }
-  .app[data-view='video'] .film-light { inset: -48px; z-index: 0; width: calc(100% + 96px); height: calc(100% + 96px); border-radius: 0; clip-path: none; opacity: 1; filter: blur(48px) saturate(1.3) brightness(0.42); }
-  .app[data-view='video'] .preview-frame { z-index: 1; width: var(--film-w); height: auto; margin: auto 0; box-shadow: var(--glass-shadow); }
-  .app[data-view='video'] .controls { position: relative; z-index: 1; padding: var(--g1) var(--g2) var(--g1) var(--g1); border-radius: var(--r-panel); background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--glass-shadow); }
-  /* These two buttons are 8 from the glass here, not 16. */
-  .app[data-view='video'] .controls .button { border-radius: var(--r-nested-close); }
-  .clip-head label { padding-left: var(--g1); }
+  .app[data-view='share'] .film-light { inset: -48px; z-index: 0; width: calc(100% + 96px); height: calc(100% + 96px); border-radius: 0; clip-path: none; opacity: 1; filter: blur(48px) saturate(1.3) brightness(0.42); }
+  /* The map gives way to the film, which comes forward out of it. */
+  .app[data-view='share'] .preview-frame { animation: arrive var(--slow) var(--ease); }
+  .app[data-view='share'] .film-light { animation: fade var(--slow) var(--ease); }
+  .app[data-view='share'] .controls { animation: from-right 400ms 80ms var(--ease) backwards; }
+  @keyframes arrive { from { opacity: 0; transform: translateX(48px) scale(0.92); } }
+  @keyframes from-right { from { opacity: 0; transform: translateX(40px); } }
+  .app[data-view='share'] .preview-frame { z-index: 1; width: var(--film-w); height: auto; margin: auto 0; box-shadow: var(--glass-shadow); }
+  .app[data-view='share'] .controls { position: relative; z-index: 1; padding: var(--g2) var(--inset); border-radius: var(--r-panel); background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--glass-shadow); }
+  /* Both rows share three columns, so the sliders start and end together and get all the width that is left. */
+  .app[data-view='share'] .controls:not(.controls-photo) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--g1) var(--g2); }
+  .transport, .clip { display: contents; }
+  .clip-head label { width: auto; min-width: var(--control); }
+  .clip-value, .timecode { min-width: 32px; }
+  /* The photo stands where the film does, with a panel as tall as the film's, so nothing moves when one is changed for the other. */
+  .app[data-view='share'] .photo { position: relative; z-index: 1; flex: none; height: var(--film-h); margin: auto 0; }
+  .app[data-view='share'] .photo img { max-height: var(--film-h); box-shadow: 0 0 0 1px var(--rule), var(--glass-shadow); }
+  .app[data-view='share'] .controls-photo { justify-content: center; gap: var(--g2); min-height: var(--panel-h); }
+  .controls-photo .setting-label { padding-bottom: var(--g2); }
   .stagepane > .notice { position: absolute; z-index: 1; inset: var(--top) var(--edge-r) auto var(--edge-l); }
 
   .tune { position: absolute; z-index: 2; inset: var(--top) var(--edge-r) var(--foot) auto; }
   /* Dialogs come up from the bottom, so their buttons stay at the thumb from one step to the next. */
-  .dialog { width: auto; max-width: none; margin: auto var(--edge-r) calc(var(--g2) + env(safe-area-inset-bottom)) var(--edge-l); max-height: calc(100dvh - var(--top) - var(--g2)); padding: var(--g2); }
+  .dialog { width: auto; max-width: none; margin: auto var(--edge-r) calc(var(--g2) + env(safe-area-inset-bottom)) var(--edge-l); max-height: calc(100dvh - var(--top) - var(--g2)); }
   .dialog-actions .button { flex: 1; }
   /* The last step stacks, with the main action nearest the video. */
   .dialog-actions-done { flex-direction: column-reverse; flex-wrap: nowrap; }
@@ -421,13 +529,18 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
   .viewtabs { left: auto; bottom: auto; top: calc(var(--g1) + env(safe-area-inset-top)); width: var(--tabs-w); }
   .topbar { padding-right: calc(var(--edge-r) + var(--tabs-w) + var(--g2)); }
   .editor { right: auto; width: min(384px, 50vw); }
-  .app[data-view='video'] .preview { --film-h: calc(100dvh - var(--top) - var(--foot)); flex-direction: row; align-items: center; justify-content: center; gap: var(--g3); }
-  .app[data-view='video'] .preview-frame { margin: 0; align-self: center; }
-  .app[data-view='video'] .controls { flex: 0 1 416px; }
+  .app[data-view='share'] .preview { --film-h: calc(100dvh - var(--top) - var(--foot) - var(--g2)); flex-direction: row; align-items: center; justify-content: center; gap: var(--g4); }
+  .app[data-view='share'] .preview-frame { margin: 0; align-self: center; }
+  .app[data-view='share'] .controls { flex: 0 1 416px; }
+  .app[data-view='share'] .photo { margin: 0; }
+  /* The photo stands beside its choices, so nothing has to be scrolled to. */
+  .dialog[open]:has(.photo) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: var(--g3); }
+  .dialog .photo { grid-area: 1 / 1 / span 4; width: 200px; height: 200px; }
+  .dialog .photo img { max-height: 200px; }
 }
 
 /* The narrowest phones: both order buttons and the bin stay on one row. */
-@media (max-width: 359px) { .open-stop-tools .button { padding: 0 var(--g1); } }
+@media (max-width: 359px) { .open-stop-tools .button, .exports .button { padding: 0 var(--g1); } .share-choice .segmented { width: 128px; } }
 
 /* Fingers need bigger targets than a mouse pointer. */
 @media (max-width: 900px), (pointer: coarse) { :root { --control: 48px; } }

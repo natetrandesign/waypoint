@@ -86,7 +86,7 @@ extension WebViewController: WKDownloadDelegate {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         } catch {
-            report("The video could not be saved", error)
+            report("The file could not be saved", error)
             return completionHandler(nil)
         }
         let file = folder.appendingPathComponent(suggestedFilename)
@@ -96,12 +96,12 @@ extension WebViewController: WKDownloadDelegate {
 
     func downloadDidFinish(_ download: WKDownload) {
         guard let file = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
-        // An app has no Downloads folder of its own, so the person picks where the video goes.
+        // An app has no Downloads folder of its own, so the person picks where the file goes.
         present(UIDocumentPickerViewController(forExporting: [file]), animated: true)
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
         downloads.removeValue(forKey: ObjectIdentifier(download))
-        report("The video could not be saved", error)
+        report("The file could not be saved", error)
     }
 }
