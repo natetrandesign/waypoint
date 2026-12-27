@@ -88,7 +88,6 @@ export function buildGlobeGeometry(): GlobeGeometry {
   const land = new BufferGeometry()
   land.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
   land.setAttribute('seed', new BufferAttribute(new Float32Array(seeds), 1))
-  land.setAttribute('color', new BufferAttribute(new Float32Array(positions.length), 3))
 
   const lines = (m: MultiLineString): BufferGeometry => {
     const pts: number[] = []
@@ -116,6 +115,15 @@ export function buildGlobeGeometry(): GlobeGeometry {
     coast: lines(mesh(topo, countriesObject, (a, b) => a === b)),
   }
   return cached
+}
+
+/** The land for one stage. The shape is shared, the colours are not, since two stages can show it in different light. */
+export function ownLand(shared: BufferGeometry): BufferGeometry {
+  const land = new BufferGeometry()
+  land.setAttribute('position', shared.getAttribute('position'))
+  land.setAttribute('seed', shared.getAttribute('seed'))
+  land.setAttribute('color', new BufferAttribute(new Float32Array(shared.getAttribute('position').count * 3), 3))
+  return land
 }
 
 /** Give each country its own slightly different green so the map reads as illustrated, not flat. */

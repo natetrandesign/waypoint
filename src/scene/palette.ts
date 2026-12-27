@@ -68,6 +68,13 @@ export interface Palette {
   glass: Oklch
   glassText: Oklch
   glassMuted: Oklch
+  /** Only for the map behind the app's own screens. The film never has it. */
+  night?: {
+    /** Lit towns and lit roads. */
+    lights: Oklch
+    /** The last of the dusk along the horizon. */
+    dusk: Oklch
+  }
 }
 
 // The navy close to black that the interface uses as its primary. Matches --navy in src/ui/styles.css.
@@ -139,6 +146,34 @@ export const PALETTES: Record<string, Palette> = {
     glassText: INK,
     glassMuted: [0.3, 0.04, 255],
   },
+}
+
+/**
+ * The map behind the app's own screens, as seen from the window of a night flight: land and sea by moonlight, towns and
+ * roads lit, a thin band of dusk at the horizon. The route keeps the film's lime. It is not a film palette, so it is
+ * not offered in the tuning panel and never reaches an exported video.
+ */
+export const NIGHT: Palette = {
+  ...PALETTES.daylight,
+  id: 'night',
+  label: 'Night',
+  skyTop: [0.13, 0.03, 268],
+  skyBottom: [0.21, 0.055, 262],
+  ocean: [0.255, 0.05, 258],
+  land: [0.35, 0.035, 205],
+  landSpread: [0.012, 8],
+  border: [0.56, 0.055, 238],
+  forest: [0.295, 0.035, 190],
+  forestDeep: [0.25, 0.03, 195],
+  dry: [0.41, 0.03, 90],
+  high: [0.43, 0.025, 250],
+  snow: [0.66, 0.025, 245],
+  rock: [0.38, 0.02, 255],
+  shade: [0.45, 0.05, 260],
+  road: [0.7, 0.09, 72],
+  haze: [0.6, 0.04, 240],
+  atmosphere: [0.52, 0.1, 252],
+  night: { lights: [0.86, 0.11, 76], dusk: [0.74, 0.12, 52] },
 }
 
 export const DEFAULT_PALETTE = PALETTES.daylight

@@ -1,0 +1,48 @@
+# The Xcode project is generated from this file: cd ios && xcodegen
+name: Waypoint
+options:
+  bundleIdPrefix: com.natetrandesign
+  deploymentTarget: { iOS: "18.0" }
+settings:
+  SWIFT_VERSION: "5.0"
+  CODE_SIGN_IDENTITY: "-"
+targets:
+  Waypoint:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      # The web app, built first with `pnpm build` and carried inside the iOS app.
+      - { path: ../dist, type: folder, buildPhase: resources }
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Waypoint
+        UILaunchScreen: { UIColorName: Night }
+        UIUserInterfaceStyle: Dark
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSMicrophoneUsageDescription: Waypoint listens while you say your route.
+        NSSpeechRecognitionUsageDescription: Waypoint turns what you say into stops on your route.
+        NSPhotoLibraryAddUsageDescription: Waypoint saves the videos you export.
+    settings:
+      TARGETED_DEVICE_FAMILY: "1,2"
+      # No icon has been designed yet.
+      ASSETCATALOG_COMPILER_APPICON_NAME: ""
+      GENERATE_INFOPLIST_FILE: "NO"
+  LayoutAudit:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [LayoutAudit]
+    dependencies: [{ target: Waypoint }]
+    settings: { GENERATE_INFOPLIST_FILE: "YES" }
+  InteractionAudit:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [InteractionAudit]
+    dependencies: [{ target: Waypoint }]
+    settings: { GENERATE_INFOPLIST_FILE: "YES" }
+schemes:
+  Waypoint:
+    build: { targets: { Waypoint: all } }
+    test: { targets: [LayoutAudit, InteractionAudit], commandLineArguments: { "-fresh": true } }

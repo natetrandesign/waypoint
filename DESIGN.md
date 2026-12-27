@@ -2,33 +2,37 @@
 
 ## Intent
 
-A globe with real relief hanging in a near-black sky with stars. The land is a deep leaf green with lit and shaded slopes, bare rock and snow. The sea is a clear blue. Lime marks the route and the place it leads to. Calm when the camera holds on a stop, fast when it moves.
+A calm night flight. The app is a dark cabin with the lit globe below: towns glow, the horizon holds a thin band of dusk, and the route is the brightest thing in view. The map is the app's own live 3D globe, drawn at night, never a stock picture.
 
-The interface is frosted glass lying on the map: pale, see-through panels and pills, navy ink, heavy headings and plenty of empty space. On a phone the map is the page and everything else floats over it. The film is the product, so the map is never fully covered.
+The film is the opposite, and it stays that way: daylight, deep leaf green land with real relief, clear blue sea, near-black sky with stars. Lime marks the route in both. Calm when the camera holds on a stop, fast when it moves.
 
 ## Colour
 
 All colours are OKLCH so lightness stays even across hues. The sea and land sit about 78 degrees apart on the hue wheel at similar lightness, which is why they read as a pair. The accent is a near white yellow that sits opposite the ink blue.
 
+Editor tokens, in `src/ui/styles.css`:
+
+| Token | Use |
+| --- | --- |
+| `--glass`, `--glass-edge`, `--glass-shadow` | The one glass surface: dark translucent fill over a blur, a thin light edge, one soft shadow |
+| `--raised` | Quiet buttons and the chosen tab, sitting on glass |
+| `--well` | Fields and trays sunk into glass |
+| `--light` | The colour of the map right now, measured from its pixels and cast softly onto the glass |
+| Paper cream | The one primary button on each screen |
+
+Film and shared colours:
+
 | Token | OKLCH | Use |
 | --- | --- | --- |
-| Navy | 0.21 0.04 255 | Editor text, primary button, chosen mode |
-| Canvas | 0.965 0.012 90 | Page background |
-| Field | 0.925 0.014 90 | Search field, segmented control tray |
-| Ink muted | 0.44 0.03 255 | Secondary text |
-| Highlight | 0.95 0.07 98 | Active search result, dragged stop |
-| Warn ink | 0.4 0.075 75 | Leg warnings |
-| Error ink | 0.45 0.14 28 | Errors only |
 | Film sea | 0.8 0.075 232 | Ocean |
 | Film land | 0.7 0.115 143 | Lowland. Forest 0.53 0.105 147, high ground 0.66 0.055 70, rock 0.56 0.02 75, snow 0.985 0.008 220 are painted over it from the height and cover maps |
-| Lime | 0.93 0.2 121 | Route line, pins, destination beacon, vehicle trim. In the editor: the chosen transport mode and the play button |
-| Leaf deep | 0.56 0.15 143 | The thin line between two stops in the editor |
+| Lime | 0.93 0.2 121 | Route line, pins, destination beacon, vehicle trim. In the app: the open stop, the chosen transport mode, the play button and progress |
 | Film sky | 0.12 0.028 262 to 0.18 0.045 255 | Sky behind the globe, and the page behind the film |
-| Glass | 0.985 0.008 90 at 0.72 over the blurred picture | Frosted cards behind the words in the film. In the editor the same pale tint at 0.74 with a 26 px blur |
-| Glass text | 0.21 0.04 255, muted 0.36 0.035 255 | Words on the frosted cards |
+| Film glass | 0.985 0.008 90 at 0.46 over the blurred picture, 0.8 where black space can show behind (opening title, flights, closing cards of a wide trip) | Frosted cards behind the words in the film only. |
+| Film glass text | 0.21 0.04 255, muted 0.36 0.035 255 | Words on the frosted cards |
 | Atmosphere | 0.86 0.07 232 | Thin blue rim around the globe |
 
-The film values live in `src/scene/palette.ts`, the editor values in `src/ui/styles.css`.
+The film values and the `NIGHT` palette for the map live in `src/scene/palette.ts`.
 
 Rules:
 
@@ -42,25 +46,37 @@ Rules:
 
 ## Type
 
-- **National Park** (drawn from US trail signs) for the wordmark, the trip title, city names and big numbers, at weight 750 to 800. Headings are large: 34 px for the trip title on a phone.
-- **Overpass** (highway sign lettering) for everything else, at weights 450 (body) and 600 (labels and buttons).
+- **Piazzolla** (an angular book serif) for the wordmark, headings, the trip title and city names. Its own space is narrow, so words set in it get a wider gap: `--display-gap` in the app, `DISPLAY_GAP` in the film.
+- **Archivo** (a plain, sturdy sans) for everything else.
+- **Four sizes, no others.** Weight and colour do the rest. The film's text is separate and has its own sizes.
+  - 14 for supporting facts: country, distances under a stop, labels, times.
+  - 16 for anything to read or press.
+  - 20 for names: the wordmark, stops and the trip title above the list.
+  - 32 for the one thing each screen is about: the opening question, the trip on Route, the open stop on Cities, a dialog's heading.
 - Both are self-hosted. The site's content security policy does not allow font CDNs.
 
 ## Spacing
 
-One scale: 2, 4, 8, 12, 16, 24, 32 px (`--s-0` to `--s-6`). Every padding, gap and margin in the stylesheet is one of these. Control heights are 40 and 32 px with a mouse and 44 px on touch screens.
+An 8 point grid: 8, 16, 24, 32 px (`--g1` to `--g4`). Every padding, gap and margin is one of these, plus the phone's own safe area where there is one. Controls are 40 px with a mouse and 48 px on touch screens. Pins are 24 px.
 
 ## Shape and depth
 
-- Controls are pills. Panels, the film frame and the dialog have 28 px corners, fields 14 px.
-- Stops have no cards. On a phone the whole itinerary is one frosted sheet over the map. Space does the grouping inside it.
-- Floating pieces (the pills, the tab tray, the sheet, the dialog) carry one soft shadow and a thin bright edge. Nothing else has a shadow.
-- Blur is only used on pieces that stay still over a still picture. The film itself is never under a live blur.
+- Three layers and no more: the map, glass on the map, and controls on the glass. Glass never sits on glass, except a dialog over a dimmed screen.
+- Panels and dialogs have 24 px corners, fields inside them 16 px, controls are pills.
+- Stops have no cards. They share one panel, and space does the grouping inside it.
+- Light comes from the picture. `--light` is measured from the map, and on Video the film's own colours spill out behind it. There are no decorative gradients.
+- When the system asks for less transparency, or the browser cannot blur, the glass becomes solid.
+- On a phone a dialog comes up from the bottom, so its buttons stay at the thumb. On a laptop it sits in the middle.
+- Hover colours only apply on devices that hover, so a tap never leaves a button looking chosen.
 
 ## Layout
 
-- Desktop: editor on the left in a fixed column, preview on the right, one primary action (Export video) top right.
-- Under 900 px the map fills the screen. Trip shows the finished route behind a frosted sheet that slides up over it. Video shows the film on black. The wordmark, Export and a two pill tab tray at the thumb float over both. The phone is the first screen this is designed for.
+- The map fills the window behind everything, on every size.
+- Laptop and tablet: search and the list of stops on the left, the film on the right, the route in the clear map between them, one primary action (Export video) top right. The film is never wider than 30% of the window, so it cannot cover the list.
+- Under 900 px wide, or under 500 px tall, there are three screens, switched by three tabs at the thumb. **Route** is the finished route filling the screen, each place named, with a short panel for the title, stops and miles. **Cities** is the line of stops running down one panel, which scrolls. **Video** is the film. Search keeps its place at the top of Route and Cities. Export shows on Video only. The phone is the first screen this is designed for.
+- A phone on its side keeps the tabs and puts the panel in a column beside the map.
+- **Edges.** Text, pins and icons start and end on the column's edges as drawn, not as boxes. Glass sits 16 px from the edge of a phone.
+- Wherever stops are listed, every word shares the column with the city names.
 - The preview is always a 9:16 frame at its real aspect ratio.
 
 ## Motion
@@ -71,7 +87,7 @@ The signature effect is the handoff between holding and moving.
 - **Launch.** The field of view widens by up to 16 degrees and radial speed streaks appear as the vehicle accelerates. This is the whoosh.
 - **Chase.** The camera follows from behind and about 24 degrees to one side. The side alternates each leg so two legs in a row never look the same.
 - **Planes** pull the camera back and climb, so long legs show the curve of the earth. Ground and sea vehicles stay low.
-- **Intro and outro.** The film opens on the whole globe and dives in. It ends pulled back far enough to fit the whole route, with the title and totals.
+- **Intro and outro.** The film opens on the whole globe and dives in. It ends pulled back far enough to fit the whole route, up to the width of the whole globe, with the title and totals.
 - Camera distance moves on a log scale and is tested for continuity so there are no jumps between segments.
 - `prefers-reduced-motion` stops the preview from autoplaying. The export is unchanged because the video is the thing the user asked for.
 
@@ -79,21 +95,21 @@ Tunable values live in `DEFAULT_TUNING` in `src/scene/timeline.ts` and can be ch
 
 ## Content rules
 
-- Sentence case. Plain verbs on buttons: "Export video", "Sort stops by date", "Load the sample trip".
+- Sentence case. Plain verbs on buttons: "Export video", "Load the sample trip".
 - No emoji and no decorative symbols anywhere, in the editor or the film.
 - Warnings say what is true and stop. "This boat leg runs mostly over land."
-- Dates read "May 6, 2026". Ranges read "May 3 to 18, 2026".
 - Distances are whole miles with a thousands separator.
 
 ## Components
 
 | Component | Notes |
 | --- | --- |
-| Stop row | Grip, number, name, country, date field, remove. The grip is a real button and works with space and arrow keys |
+| Line of stops | One numbered pin for each stop, joined by a line that carries the transport icon. One stop is open at a time, and a new stop opens itself. The line always runs down the page and the stop opens in place. |
+| Open stop | Name, country, transport for the way on, Earlier and Later to change the order, remove. Moving a stop is announced to screen readers and keeps keyboard focus |
 | Mode picker | Four radio buttons shown as round pictograms only. The chosen one is lime. Each has a hidden name for screen readers and a tooltip |
 | Place search | Combobox with arrow key selection. Enter adds the top result |
 | Preview | Play or pause, restart, scrubber, timecode, clip length slider |
-| Export dialog | Ready, running with progress and cancel, done with playback and download, error |
+| Export dialog | Ready, running with progress and cancel, done with playback, error. On a phone that can share files, done leads with Share and Download comes second. Clip length is set on the preview, not here |
 
 ## Acceptance checks
 
@@ -101,6 +117,7 @@ Tunable values live in `DEFAULT_TUNING` in `src/scene/timeline.ts` and can be ch
 - [ ] Every text block on the film is readable over both land and sea
 - [ ] Nothing on the film sits in the top 12% or bottom 15% where Instagram draws its own interface
 - [ ] No two neighbouring legs use the same camera side
+- [ ] `ios/audit.sh` passes: four type sizes, 8 point spacing, 44 px touch targets, safe areas, and text contrast measured on the real pixels (4.5 to 1, or 3 to 1 for large text)
 - [ ] Tab order in the editor follows the visual order
 - [ ] No emoji, no arrows used as decoration
 

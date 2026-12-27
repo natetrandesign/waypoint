@@ -4,3 +4,7 @@ dist
 *.local
 .vercel
 data-src
+
+ios/*.xcodeproj
+ios/build
+ios/App/Info.plist

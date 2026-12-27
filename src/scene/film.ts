@@ -43,7 +43,8 @@ function bigCities(cities: readonly { population: number; unit: Vec3 }[]): Vec3[
 
 export async function buildFilm(full: Trip, tuning: Tuning): Promise<Film | null> {
   // The same place twice in a row is one stop on film: there is no journey between them.
-  const trip: Trip = { ...full, stops: mergeRepeats(full.stops) }
+  // Dates are out of the app for now. A trip saved with dates keeps them, but the film leaves them off, since they can no longer be changed.
+  const trip: Trip = { ...full, stops: mergeRepeats(full.stops).map((s) => ({ ...s, date: null })) }
   const timeline = buildTimeline(trip, tuning)
   if (!timeline) return null
   const cities = await loadCities()

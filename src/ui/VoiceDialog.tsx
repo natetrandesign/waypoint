@@ -106,7 +106,7 @@ export function VoiceDialog({ stops, dispatch, onClose }: Props) {
 
       {phase.kind !== 'review' && (
         <>
-          <p className="dialog-note">
+          <p className="dialog-lead">
             Name the cities in the order you went and how you got between them. Take your time: pauses of up to {SILENCE_LIMIT_MS / 1000} seconds are fine.
           </p>
 
@@ -215,7 +215,7 @@ function Review({ parsed, text, existing, draftId, draft, setDraft, onRead, onAg
                 {i > 0 && (
                   <p className="voice-leg">
                     {Icon && <Icon size={16} strokeWidth={2} aria-hidden />}
-                    {s.arrivalMode ? MODE_LABEL[s.arrivalMode] : 'Way not said. Waypoint will guess, and you can change it.'}
+                    <span>{s.arrivalMode ? MODE_LABEL[s.arrivalMode] : 'Way not said. Waypoint will guess, and you can change it.'}</span>
                   </p>
                 )}
                 <div className="voice-stop">
@@ -226,7 +226,7 @@ function Review({ parsed, text, existing, draftId, draft, setDraft, onRead, onAg
                     <span className="voice-stop-name">{s.place.name}</span>
                     <span className="stop-country">
                       {placeLine(s.place.country, s.place.region)}
-                      {s.guessed && ` · heard as “${s.heard}”`}
+                      {s.guessed && `, heard as “${s.heard}”`}
                     </span>
                   </span>
                 </div>

@@ -6,16 +6,10 @@ import type { Film } from './film'
 import { type Palette, css } from './palette'
 import type { FrameState } from './timeline'
 
-// National Park is drawn from US trail signs and Overpass from highway signs: both are wayfinding type.
-export let DISPLAY = '"National Park Variable"'
+// Piazzolla, an angular book serif, for names and numbers. Archivo, a plain sturdy sans, for everything small.
+export const DISPLAY = '"Piazzolla Variable"'
 export const DISPLAY_WEIGHT = 750
-export let SANS = '"Overpass Variable"'
-
-/** Swaps the film's two families. Only the type trial calls this, before the first frame is drawn. */
-export function setFilmFonts(display: string, sans: string): void {
-  DISPLAY = display
-  SANS = sans
-}
+export const SANS = '"Archivo Variable"'
 
 export interface ScreenPoint {
   x: number
@@ -68,12 +62,13 @@ export function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number, p: 
   ctx.drawImage(sky, 0, 0)
 }
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+/** Breaks a title into lines of display type that fit the width. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, size: number, maxWidth: number): string[] {
   const lines: string[] = []
   let line = ''
   for (const word of text.split(/\s+/)) {
     const next = line ? `${line} ${word}` : word
-    if (line && ctx.measureText(next).width > maxWidth) {
+    if (line && displayWidth(ctx, next, size) > maxWidth) {
       lines.push(line)
       line = word
     } else line = next
@@ -82,14 +77,33 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
   return lines
 }
 
-/** Shrinks the font until the text fits on one line. Returns the size used. */
-function fitFont(ctx: CanvasRenderingContext2D, text: string, family: string, size: number, maxWidth: number, weight = 400): number {
-  let s = size
-  ctx.font = `${weight} ${s}px ${family}`
-  while (ctx.measureText(text).width > maxWidth && s > size * 0.45) {
-    s -= size * 0.05
-    ctx.font = `${weight} ${s}px ${family}`
+// Piazzolla's own space is narrow enough at large sizes that "May 2026" reads as one word. In ems of the type size.
+const DISPLAY_GAP = 0.23
+
+/** Sets the display face at this size, and measures the text as displayText draws it. */
+function displayWidth(ctx: CanvasRenderingContext2D, text: string, size: number): number {
+  ctx.font = `${DISPLAY_WEIGHT} ${size}px ${DISPLAY}`
+  const words = text.split(' ')
+  return words.reduce((sum, word) => sum + ctx.measureText(word).width, 0) + (words.length - 1) * DISPLAY_GAP * size
+}
+
+/** Draws names and titles a word at a time, because not every browser can set the word gap on a canvas. */
+function displayText(ctx: CanvasRenderingContext2D, text: string, x: number, baseline: number, size: number, align: 'left' | 'center'): void {
+  const total = displayWidth(ctx, text, size)
+  let left = align === 'center' ? x - total / 2 : x
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  for (const word of text.split(' ')) {
+    ctx.fillText(word, left, baseline)
+    left += ctx.measureText(word).width + DISPLAY_GAP * size
   }
+  ctx.textAlign = align
+}
+
+/** Shrinks the display type until the text fits on one line. Returns the size used. */
+function fitDisplay(ctx: CanvasRenderingContext2D, text: string, size: number, maxWidth: number): number {
+  let s = size
+  while (displayWidth(ctx, text, s) > maxWidth && s > size * 0.45) s -= size * 0.05
   return s
 }
 
@@ -134,8 +148,9 @@ const MODE_SHADE = [1, 0.62, 0.4, 0.24]
 
 // How much pale tint lies over the blurred picture. Low, so the land keeps its colour behind the words.
 const GLASS_TINT = 0.46
-// The opening title lies half over black space, where the low tint would leave navy words on dark grey.
-const GLASS_TINT_OVER_SPACE = 0.66
+// Some cards lie over black space, where the low tint would leave navy words on dark grey:
+// the opening title, the closing cards of a wide trip, and flights, whose low camera sees past the horizon.
+const GLASS_TINT_OVER_SPACE = 0.8
 
 /**
  * A frosted card: the blurred picture shows through a pale tint, with a hairline round the edge.
@@ -194,6 +209,33 @@ function streaks(ctx: CanvasRenderingContext2D, w: number, h: number, k: number,
   }
 }
 
+/** The name of each place beside its pin, for a still view of the whole route. Names that would cover one another are left out. */
+export function drawPlaceNames(ctx: CanvasRenderingContext2D, film: Film, p: Palette, points: ScreenPoint[], k: number, area: { right: number; top: number; bottom: number; gap: number }): void {
+  const placed: { x: number; y: number }[] = []
+  const seen = new Set<string>()
+  ctx.font = `600 ${38 * k}px ${SANS}`
+  film.stops.forEach((stop, i) => {
+    const pt = points[i]
+    if (!pt || !pt.visible || seen.has(stop.name)) return
+    // Labels sit to the right of their pin, or to the left when they would run off the frame.
+    const flip = pt.x + area.gap + ctx.measureText(stop.name).width > area.right
+    const lx = flip ? pt.x - area.gap : pt.x + area.gap
+    const ly = pt.y - 4 * k
+    if (ly < area.top || ly > area.bottom) return
+    if (placed.some((q) => Math.abs(q.x - lx) < 220 * k && Math.abs(q.y - ly) < 52 * k)) return
+    seen.add(stop.name)
+    placed.push({ x: lx, y: ly })
+    ctx.textAlign = flip ? 'right' : 'left'
+    ctx.textBaseline = 'middle'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 13 * k
+    ctx.strokeStyle = css(p.scrim, 0.9)
+    ctx.strokeText(stop.name, lx, ly)
+    ctx.fillStyle = css(p.text)
+    ctx.fillText(stop.name, lx, ly)
+  })
+}
+
 export function drawOverlay(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -220,17 +262,15 @@ export function drawOverlay(
   const legAlpha = state.leg ? smoothstep(0.02, 0.1, state.leg.u) * (1 - smoothstep(0.9, 0.98, state.leg.u)) : 0
   // Trip title while the camera dives in.
   if (state.titleAlpha > 0.01) {
-    ctx.font = `${DISPLAY_WEIGHT} ${104 * k}px ${DISPLAY}`
-    const lines = wrap(ctx, film.title, maxText).slice(0, 3)
+    const lines = wrap(ctx, film.title, 104 * k, maxText).slice(0, 3)
     card(262, film.dateRange ? 400 + lines.length * 104 : 344 + lines.length * 104, state.titleAlpha, edge, cardWidth, GLASS_TINT_OVER_SPACE)
     ctx.globalAlpha = state.titleAlpha
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
     ctx.fillStyle = css(p.glassText)
-    ctx.font = `${DISPLAY_WEIGHT} ${104 * k}px ${DISPLAY}`
     let y = 400 * k
     for (const line of lines) {
-      ctx.fillText(line, w / 2, y)
+      displayText(ctx, line, w / 2, y, 104 * k, 'center')
       y += 104 * k
     }
     if (film.dateRange) {
@@ -250,7 +290,7 @@ export function drawOverlay(
     let since = at
     while (since > 0 && leg.track[since - 1].primary === sample.primary) since--
     const fresh = smoothstep(0, 1.2, state.leg.u * last - since + 0.5)
-    const size = fitFont(ctx, sample.primary, DISPLAY, 104 * k, maxText, DISPLAY_WEIGHT)
+    const size = fitDisplay(ctx, sample.primary, 104 * k, maxText)
     // The card starts at 232, below the top 12% (230 of 1920) where Instagram draws its own interface.
     const nameBase = 364 * k + size
 
@@ -277,15 +317,15 @@ export function drawOverlay(
       ctx.fillText(leg.toName, tx + 26 * k, ty + 32 * k)
     }
 
-    card(232, sample.near ? (nameBase + 96 * k) / k : (nameBase + 44 * k) / k, legAlpha)
+    const legTint = leg.mode === 'plane' ? GLASS_TINT_OVER_SPACE : GLASS_TINT
+    card(232, sample.near ? (nameBase + 96 * k) / k : (nameBase + 44 * k) / k, legAlpha, edge, cardWidth, legTint)
     ctx.globalAlpha = legAlpha
     pill(ctx, `${MODE_LABEL[leg.mode]} to ${leg.toName}, ${leg.distanceLabel}`, margin, 270 * k, k, p)
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
     ctx.globalAlpha = legAlpha * (0.25 + 0.75 * fresh)
     ctx.fillStyle = css(p.glassText)
-    ctx.font = `${DISPLAY_WEIGHT} ${size}px ${DISPLAY}`
-    ctx.fillText(sample.primary, margin, nameBase)
+    displayText(ctx, sample.primary, margin, nameBase, size, 'left')
     if (sample.near) {
       ctx.font = `500 ${38 * k}px ${SANS}`
       ctx.fillStyle = css(p.glassMuted)
@@ -318,15 +358,14 @@ export function drawOverlay(
   if (state.card && cardAlpha > 0.01 && state.outroAlpha < 0.01) {
     const stop = film.stops[state.card.stop]
     const rise = (1 - cardAlpha) * 36 * k
-    const size = fitFont(ctx, stop.name, DISPLAY, 128 * k, maxText, DISPLAY_WEIGHT)
+    const size = fitDisplay(ctx, stop.name, 128 * k, maxText)
     // The place leads. Date, country and the stop count follow on one line, the count at the right margin.
     card(1256 + rise / k, 1270 + (size + 44 * k + rise) / k + 64 + 40, cardAlpha)
     ctx.globalAlpha = cardAlpha
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
     ctx.fillStyle = css(p.glassText)
-    ctx.font = `${DISPLAY_WEIGHT} ${size}px ${DISPLAY}`
-    ctx.fillText(stop.name, margin, 1270 * k + size + rise)
+    displayText(ctx, stop.name, margin, 1270 * k + size + rise, size, 'left')
     const rowY = 1270 * k + size + 44 * k + rise
     let x = margin
     if (stop.date) x += pill(ctx, stop.date, margin, rowY, k, p) + 22 * k
@@ -344,10 +383,7 @@ export function drawOverlay(
   // Closing shot: the whole route, labelled, with the totals.
   if (state.outroAlpha > 0.01) {
     ctx.globalAlpha = state.outroAlpha
-    const placed: { x: number; y: number }[] = []
-    const seen = new Set<string>()
-    ctx.font = `${DISPLAY_WEIGHT} ${86 * k}px ${DISPLAY}`
-    const lines = wrap(ctx, film.title, maxText).slice(0, 2)
+    const lines = wrap(ctx, film.title, 86 * k, maxText).slice(0, 2)
     // Place names stay out of the title at the top and the mileage block at the bottom.
     const labelTop = (360 + 90 * (lines.length - 1) + 70) * k
     const labelBottom = film.totalMiles > 0 ? 1134 * k : 1504 * k
@@ -356,35 +392,14 @@ export function drawOverlay(
     card(246, film.dateRange ? 362 + lines.length * 90 : 314 + lines.length * 90, state.outroAlpha, edge, cardWidth, outroTint)
     // The totals card ends at 1632, above the bottom 15% where Instagram draws its own interface.
     card(film.totalMiles > 0 ? 1164 : 1534, 1632, state.outroAlpha, edge, cardWidth, outroTint)
-    ctx.font = `600 ${38 * k}px ${SANS}`
-    film.stops.forEach((stop, i) => {
-      const pt = points[i]
-      if (!pt || !pt.visible || seen.has(stop.name)) return
-      // Labels sit to the right of their pin, or to the left when they would run off the frame.
-      const flip = pt.x + 30 * k + ctx.measureText(stop.name).width > w - margin * 0.5
-      const lx = flip ? pt.x - 30 * k : pt.x + 30 * k
-      const ly = pt.y - 4 * k
-      if (ly < labelTop || ly > labelBottom) return
-      if (placed.some((q) => Math.abs(q.x - lx) < 220 * k && Math.abs(q.y - ly) < 52 * k)) return
-      seen.add(stop.name)
-      placed.push({ x: lx, y: ly })
-      ctx.textAlign = flip ? 'right' : 'left'
-      ctx.textBaseline = 'middle'
-      ctx.lineJoin = 'round'
-      ctx.lineWidth = 13 * k
-      ctx.strokeStyle = css(p.scrim, 0.9)
-      ctx.strokeText(stop.name, lx, ly)
-      ctx.fillStyle = css(p.text)
-      ctx.fillText(stop.name, lx, ly)
-    })
+    drawPlaceNames(ctx, film, p, points, k, { right: w - margin * 0.5, top: labelTop, bottom: labelBottom, gap: 30 * k })
 
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
     ctx.fillStyle = css(p.glassText)
-    ctx.font = `${DISPLAY_WEIGHT} ${86 * k}px ${DISPLAY}`
     let y = 360 * k
     for (const line of lines) {
-      ctx.fillText(line, w / 2, y)
+      displayText(ctx, line, w / 2, y, 86 * k, 'center')
       y += 90 * k
     }
     if (film.dateRange) {

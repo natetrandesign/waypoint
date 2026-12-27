@@ -1,13 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Download } from 'lucide-react'
+import { Download, Share } from 'lucide-react'
 import { ExportCancelledError, ExportUnsupportedError, canExport, exportSeconds, exportVideo } from '../export/exportVideo'
 import {
   type ExportSettings,
   FORMATS,
   FRAME_RATES,
-  PACE_MAX,
-  PACE_MIN,
-  PACE_STEP,
   RESOLUTIONS,
   estimateMegabytes,
   formatClock,
@@ -30,7 +27,7 @@ interface Props {
 type Status =
   | { kind: 'ready' }
   | { kind: 'running'; fraction: number }
-  | { kind: 'done'; url: string; megabytes: number; extension: string }
+  | { kind: 'done'; url: string; file: File }
   | { kind: 'error'; message: string }
 
 /** Which options this browser can encode, given the other current choices. Null while still checking. */
@@ -46,6 +43,16 @@ const fileName = (title: string, extension: string) =>
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '') || 'trip'
   }.${extension}`
+
+/** Phones can hand the file straight to Instagram, Photos or Messages. On a computer a download is what people expect. */
+const canShare = (file: File) => window.matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [file] })
+
+const HEADING: Record<Status['kind'], string> = {
+  ready: 'Export video',
+  running: 'Making your video',
+  done: 'Your video is ready',
+  error: 'Export stopped',
+}
 
 interface ChoiceProps<T extends string | number> {
   legend: string
@@ -74,8 +81,9 @@ function Choice<T extends string | number>({ legend, value, options, onChange }:
 export function ExportDialog({ film, palette, streakStrength, title, settings, onSettings, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const abortRef = useRef<AbortController | null>(null)
-  const paceId = useId()
+  const headingId = useId()
   const [status, setStatus] = useState<Status>({ kind: 'ready' })
+  const [shareError, setShareError] = useState<string | null>(null)
   const [support, setSupport] = useState<Support | null>(null)
 
   useEffect(() => {
@@ -116,6 +124,7 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
   const run = async () => {
     const controller = new AbortController()
     abortRef.current = controller
+    setShareError(null)
     setStatus({ kind: 'running', fraction: 0 })
     try {
       const blob = await exportVideo(film, palette, {
@@ -124,7 +133,8 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
         signal: controller.signal,
         onProgress: (fraction) => setStatus({ kind: 'running', fraction }),
       })
-      setStatus({ kind: 'done', url: URL.createObjectURL(blob), megabytes: blob.size / 1_000_000, extension: formatOf(settings.format).extension })
+      const file = new File([blob], fileName(title, formatOf(settings.format).extension), { type: blob.type })
+      setStatus({ kind: 'done', url: URL.createObjectURL(file), file })
     } catch (e) {
       if (e instanceof ExportCancelledError) setStatus({ kind: 'ready' })
       else if (e instanceof ExportUnsupportedError) {
@@ -133,12 +143,21 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
     }
   }
 
+  const share = async (file: File) => {
+    try {
+      await navigator.share({ files: [file] })
+    } catch (e) {
+      // Closing the share sheet is a choice, not a failure. The video stays on screen either way.
+      if (e instanceof DOMException && e.name === 'AbortError') return
+      setShareError(`Sharing did not work. Download the video instead. ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
   const size = resolutionOf(settings.resolution)
   const format = formatOf(settings.format)
   const seconds = exportSeconds(film, settings.pace)
   const megabytes = estimateMegabytes(settings, seconds)
   const supported = support ? support.resolutions[settings.resolution] && support.formats[settings.format] : null
-  const speed = 1 / settings.pace
 
   // Export starts disabled while the browser is asked what it can encode, so it takes focus once, when it is first ready.
   const exportRef = useRef<HTMLButtonElement>(null)
@@ -153,13 +172,16 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
     <dialog
       ref={dialogRef}
       className="dialog"
-      aria-label="Export video"
+      aria-labelledby={headingId}
       onCancel={(e) => {
         // Escape should not silently throw away a half-finished render.
         if (status.kind === 'running') e.preventDefault()
       }}
       onClose={onClose}
     >
+      <h2 id={headingId} className="dialog-title">
+        {HEADING[status.kind]}
+      </h2>
       {status.kind === 'ready' && (
         <>
           <div className="settings">
@@ -175,28 +197,6 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
               options={FRAME_RATES.map((f) => ({ value: f.fps, label: f.label }))}
               onChange={(fps) => onSettings({ ...settings, fps })}
             />
-            <div className="setting">
-              <div className="setting-head">
-                <label className="setting-label" htmlFor={paceId}>
-                  Clip length
-                </label>
-                <span className="setting-value">
-                  {formatClock(seconds)}
-                  <span className="setting-aside">{Number(speed.toFixed(2))}x</span>
-                </span>
-              </div>
-              <input
-                id={paceId}
-                className="scrubber"
-                type="range"
-                min={PACE_MIN}
-                max={PACE_MAX}
-                step={PACE_STEP}
-                value={settings.pace}
-                aria-valuetext={`${formatClock(seconds)}, ${Number(speed.toFixed(2))} times speed`}
-                onChange={(e) => onSettings({ ...settings, pace: Number(e.target.value) })}
-              />
-            </div>
             <Choice
               legend="File type"
               value={settings.format}
@@ -207,7 +207,7 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
           </div>
 
           <p className="dialog-summary" aria-live="polite">
-            <span className="visually-hidden">Estimated file size: </span>About {Math.round(megabytes)} MB
+            {formatClock(seconds)} long, about {Math.round(megabytes)} MB
           </p>
           {supported === false && (
             <p className="notice notice-error" role="alert">
@@ -232,7 +232,7 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
             Rendering frame by frame. {Math.round(status.fraction * 100)}%
           </p>
           <progress className="progress" max={1} value={status.fraction} aria-label="Export progress" />
-          <p className="dialog-note">Keep this tab open until it finishes.</p>
+          <p className="dialog-lead">Keep this tab open until it finishes.</p>
           <div className="dialog-actions">
             <button className="button button-soft" onClick={() => abortRef.current?.abort()}>
               Cancel export
@@ -243,16 +243,28 @@ export function ExportDialog({ film, palette, streakStrength, title, settings, o
 
       {status.kind === 'done' && (
         <>
-          <video className="dialog-video" src={status.url} controls playsInline loop muted />
-          <p className="dialog-note">{status.megabytes.toFixed(1)} MB</p>
-          <div className="dialog-actions">
+          {/* Safari shows nothing before play unless it is asked for a moment in the video. */}
+          <video className="dialog-video" src={`${status.url}#t=0.001`} controls playsInline loop muted />
+          <p className="dialog-note dialog-size">{(status.file.size / 1_000_000).toFixed(1)} MB</p>
+          {shareError && (
+            <p className="notice notice-error" role="alert">
+              {shareError}
+            </p>
+          )}
+          <div className="dialog-actions dialog-actions-done">
             <button className="button button-soft" onClick={() => setStatus({ kind: 'ready' })}>
               Change settings
             </button>
-            <a className="button button-primary" href={status.url} download={fileName(title, status.extension)}>
+            <a className={canShare(status.file) ? 'button button-soft' : 'button button-primary'} href={status.url} download={status.file.name}>
               <Download size={18} strokeWidth={2.2} aria-hidden />
               Download video
             </a>
+            {canShare(status.file) && (
+              <button className="button button-primary" onClick={() => share(status.file)}>
+                <Share size={18} strokeWidth={2.2} aria-hidden />
+                Share video
+              </button>
+            )}
           </div>
         </>
       )}

@@ -1,6 +1,6 @@
 # Waypoint
 
-Turn a trip into a short animated map video. Add your stops, set the dates, pick how you travelled between them, and export a vertical video for Reels or Stories.
+Turn a trip into a short animated map video. Add your stops, pick how you travelled between them, and export a vertical video for Reels or Stories.
 
 The project started as a study of [mult.dev](https://mult.dev/) and keeps five ideas from it: a transport mode per leg, an animated route between stops, a camera that follows the vehicle, place names on screen, and a video you can share. The look, the code and the globe are original.
 
@@ -8,31 +8,42 @@ Live: https://waypoint-topaz-iota.vercel.app
 
 ## What it does
 
-- **Phone first.** On a phone the trip and the video each take the whole screen, switched by two tabs. The add-a-stop field stays in reach while the list scrolls. Touch targets are 44 px or more.
-- **Look.** Printed-map feel: warm paper, a navy close to black as the primary, one pale yellow accent, small corners, rules instead of shadows, one spacing scale. In the film the globe hangs in a near-black sky with stars, and words sit on dark bands in the same colour.
-- **Stops and dates.** Search 24,000 cities, add them in order, give each an arrival date. Drag to reorder, or sort by date in one click. Search forgives one or two slips in spelling and knows common short names (NYC, München). Same-named US cities show their state.
+- **Phone first.** On a phone the route, the cities and the video each take the whole screen, switched by three tabs. The add-a-stop field stays in reach while the list scrolls. Touch targets are 44 px or more.
+- **Look.** A calm night flight: the live globe at night fills the screen, with town lights and a band of dusk, and the controls float over it on dark glass that picks up the colour of the map. The film itself is in daylight. See `DESIGN.md`.
+- **Stops.** Search 24,000 cities, add them in order, and move a stop earlier or later. Search forgives one or two slips in spelling and knows common short names (NYC, München). Same-named US cities show their state.
 - **Plan by voice.** Tap the mic in the search bar and describe the trip the way you would tell a friend: "um, we started in Lisbon, took the train up to Porto, then flew to Barcelona". Filler words are dropped and pauses of up to 6 seconds are fine. Greyed-out examples show what to say. The stops and modes it heard are shown for checking before anything is added, and the words can be corrected by hand. Typing works too, for browsers without speech recognition.
 - **Mode per leg.** Plane, car, train or boat between each pair of stops. The first guess flies long hops and sea crossings, and keeps a road or rail trip on the ground for legs up to 1,600 km. A boat leg over land or a car leg over water gets a plain warning and still renders.
 - **Miles in the video.** The film counts the miles up leg by leg, then closes on the total with a split by mode. The editor only shows the distance of each leg.
 - **Terrain.** Shaded relief, contour lines, forest, dry land and snow painted over the country colours, plus lakes, rivers, main roads and state lines that fade in as the camera comes down.
 - **Chase camera.** The film opens on the whole globe, dives to the first stop, then follows each vehicle from behind and to one side. The side alternates per leg.
 - **Where am I.** A ticker shows the country or sea under the vehicle and the nearest city, updated along the leg.
-- **Dates in the film.** Each arrival shows the stop number, the city, the date and the country. The closing card shows the route, total miles and days.
+- **Words in the film.** Each arrival shows the stop number, the city and the country. The closing card shows the route, total miles and places.
 - **Export.** Frame by frame in the browser, no upload. A 35 second 1080p film took about 7 seconds in Chrome on a recent Mac.
-- **Export settings.** Size (720p, 1080p, 2K, 4K, all vertical 9:16), frames a second (24, 30, 60), clip length (half to one and a half times the natural length, shorter plays faster, and the preview follows), and file type (MP4, MOV, WebM). Options the browser cannot encode are greyed out. Choices are remembered on the device.
+- **Clip length.** A slider under the preview, from half to one and a half times the natural length. Shorter plays faster, and the export matches the preview.
+- **Export settings.** Size (720p, 1080p, 2K, 4K, all vertical 9:16), frames a second (24, 30, 60), and file type (MP4, MOV, WebM). Options the browser cannot encode are greyed out. Choices are remembered on the device.
 
 ## Run it
 
+The app is viewed and tested in the iOS Simulator. A small native shell in `ios/` shows the built site from inside the app, so nothing is served on localhost. It needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
 ```bash
 corepack pnpm install
-corepack pnpm dev
-```
-
-Then open http://localhost:5183. Add `?tune` to the URL for the tuning panel (camera distance, pitch, speed streaks, palette).
-
-```bash
 corepack pnpm test
 corepack pnpm build
+cd ios && xcodegen && open Waypoint.xcodeproj
+```
+
+Run `corepack pnpm build` again after changing the site, then run the app from Xcode.
+
+### Audits
+
+Two test suites run in the simulator. `LayoutAudit` measures every screen: type sizes, the 8 point grid, touch targets, safe areas and contrast. `InteractionAudit` taps through the features and runs Apple's accessibility audit.
+
+```bash
+cd ios
+xcodebuild build-for-testing -project Waypoint.xcodeproj -scheme Waypoint -destination 'platform=iOS Simulator,name=iPhone 17e' -derivedDataPath build -quiet
+./audit.sh "iPhone 17e" layout LayoutAudit
+./audit.sh "iPhone 17e" taps InteractionAudit
 ```
 
 ## How it works
@@ -51,6 +62,8 @@ The whole film is a pure function of time. `buildTimeline(trip)` lays out the se
 | Video export and its settings | `src/export/exportVideo.ts`, `settings.ts` |
 | Voice: listening, reading a spoken trip, accuracy tests | `src/voice/` |
 | Editor, preview, export and voice dialogs | `src/ui/` |
+| Night map behind the app | `src/ui/Hero.tsx`, `heroView.ts` |
+| iOS shell and audits | `ios/` |
 
 No backend, no account, no API key. The trip is saved in the browser's local storage. The one thing that leaves the device is voice audio, and only when the mic is used: the browser's own speech recognition sends it to Google (Chrome) or Apple (Safari) to turn into text. Waypoint reads the text on the device with rules, against the same city list as the search (`src/voice/parse.ts`).
 
@@ -95,7 +108,7 @@ On the tuned set the model got 10 as text and 9 from audio. Every audio miss tra
 - The main bundle is about 2 MB before gzip. The exporter is not lazy loaded yet.
 - Voice planning reads speech with rules, not a language model. On trips phrased in ways it was not tuned on it got 5 or 6 of 10 exactly right as text, against 10 of 10 for a model in the comparison above. It misses nicknames it does not know (Joburg), Canadian provinces as hints ("London, Ontario"), and places named in passing ("on the border with Detroit"). Everything it hears is shown for checking first.
 - Voice needs Chrome or Safari. Firefox and the Claude desktop app's browser have no working speech recognition, so the panel offers typing there. It has not been tried with a real voice on a real phone yet.
-- Dates are not read from speech yet.
+- Dates are out of the app for now. A trip saved with dates keeps them, but they are not shown or changed anywhere.
 - Not yet tested with real users. See `PROJECT-BRIEF.md` for what is verified and what is not.
 
 ## Map data
@@ -118,6 +131,6 @@ python3 -I scripts/build_map_detail.py
 - Roads, lakes, rivers and state lines: Natural Earth (public domain).
 - Elevation and land cover: derived from NASA imagery. Check the licence notes in the two repos above before commercial use.
 - Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0) through [all-the-cities](https://github.com/zeke/all-the-cities).
-- Fonts: National Park and Overpass (SIL Open Font License), self hosted through Fontsource.
+- Fonts: Piazzolla and Archivo (SIL Open Font License), self hosted through Fontsource.
 - Video muxing: [Mediabunny](https://mediabunny.dev/).
 - Inspiration: [mult.dev](https://mult.dev/). No code or assets were taken from it.

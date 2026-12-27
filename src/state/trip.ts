@@ -47,7 +47,7 @@ export const EMPTY_TRIP: Trip = { title: '', stops: [] }
 
 /** An illustrative trip. Dates and transport modes are made up for the demo. */
 export const SAMPLE_TRIP: Trip = {
-  title: 'Iberia, May 2026',
+  title: 'Around Iberia',
   stops: [
     { id: 's-lisbon', name: 'Lisbon', country: 'PT', lat: 38.717, lon: -9.133, date: '2026-05-03', modeToNext: 'train' },
     { id: 's-porto', name: 'Porto', country: 'PT', lat: 41.15, lon: -8.61, date: '2026-05-06', modeToNext: 'plane' },

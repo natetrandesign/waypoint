@@ -136,6 +136,8 @@ export interface Timeline {
 }
 
 const GLOBE_DIST = 3.3
+/** The furthest the closing shot pulls back. The whole globe fits the width of the frame, so a trip across an ocean keeps its pins. */
+export const WIDEST_DIST = 4.6
 /** How much further out the opening shot sits than a normal stop shot. */
 const OPENING_WIDEN = 3
 /** Seconds before the dive ends that the first pin pops and its name card starts to fade in. */
@@ -218,7 +220,7 @@ export function buildTimeline(trip: Trip, tuning: Tuning = DEFAULT_TUNING): Time
   const centroid = Math.hypot(...sum) > 1e-6 ? normalize(sum) : stops[n - 1]
   const spread = Math.max(...stops.map((s) => angleBetween(centroid, s)))
   // 6.5 times the spread just fits the route across a 9:16 frame. 8.5 leaves room for the labels.
-  const outroDist = clamp(spread * 8.5, 0.16, GLOBE_DIST)
+  const outroDist = clamp(spread * 8.5, 0.16, WIDEST_DIST)
 
   return { duration: t, stops, legs, segments, stopCams, headingIn, headingOut, centroid, outroDist, tuning }
 }
