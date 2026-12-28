@@ -93,22 +93,21 @@ export function App() {
     setMapUsed(true)
   }
 
+  // On a phone the icon says it, beside the choice of video or photo. A laptop shows both exports at once, so there each has its words.
   const exportVideo = (
-    <button className="button button-primary" disabled={!canExport} onClick={() => setExporting('video')} title={needsStops}>
-      <Download size={18} strokeWidth={2.2} aria-hidden />
-      Export video
+    <button className={narrow ? 'button button-primary button-round' : 'button button-primary'} disabled={!canExport} onClick={() => setExporting('video')} title={needsStops} aria-label="Export video">
+      <Download size={narrow ? 20 : 18} strokeWidth={2.2} aria-hidden />
+      {!narrow && 'Export video'}
     </button>
   )
   // The photo is already made and on screen, so this hands it straight over.
   const exportPhoto = photo.made && !photo.sharing ? (
-    <a className="button button-primary" href={photo.made.url} download={photo.made.file.name}>
-      <Download size={18} strokeWidth={2.2} aria-hidden />
-      Export photo
+    <a className="button button-primary button-round" href={photo.made.url} download={photo.made.file.name} aria-label="Export photo">
+      <Download size={20} strokeWidth={2.2} aria-hidden />
     </a>
   ) : (
-    <button className="button button-primary" disabled={!photo.made} onClick={() => void photo.share()}>
-      <Download size={18} strokeWidth={2.2} aria-hidden />
-      Export photo
+    <button className="button button-primary button-round" disabled={!photo.made} onClick={() => void photo.share()} aria-label="Export photo">
+      <Download size={20} strokeWidth={2.2} aria-hidden />
     </button>
   )
 
@@ -162,7 +161,7 @@ export function App() {
           ) : (
             <Preview ref={preview} view={view} film={film} palette={palette} streakStrength={tuning.streaks} stopCount={film ? film.stops.length : trip.stops.length} pace={exportSettings.pace}
               onPace={(pace) => setExportSettings((s) => ({ ...s, pace }))} visible={narrow ? sharing && kind === 'video' : trip.stops.length > 0} backdrop={narrow && !sharing} narrow={narrow}
-              photo={sharing && kind === 'photo' ? photo : null} shape={shape} onShape={setShape}
+              trip={trip} dispatch={dispatch} photo={sharing && kind === 'photo' ? photo : null} shape={shape} onShape={setShape}
               picked={tapped && tapped.kind !== 'missed' ? tapped.city : null} onPick={(city) => setTapped(city ? { kind: 'offered', city } : { kind: 'missed' })} onMoved={setMapMoved} />
           )}
         </section>

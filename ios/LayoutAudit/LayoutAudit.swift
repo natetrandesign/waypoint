@@ -40,6 +40,7 @@ final class LayoutAudit: XCTestCase {
             try await js("const e=document.querySelector('.transport input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,String(e.max*\(part)));e.dispatchEvent(new Event('input',{bubbles:true}))")
             try await audit("video-\(Int(part * 100))")
         }
+        try await press("Show controls"); try await audit("video-controls"); try await press("Hide controls")
         try await press("Export video"); try await audit("export"); try await press("Not now")
         for shape in ["Story", "Square"] { try await photo(shape); try await audit("photo-\(shape)") }
     }
@@ -98,7 +99,7 @@ final class LayoutAudit: XCTestCase {
 
     private func js(_ source: String) async throws { _ = try await web.callAsyncJavaScript(source, contentWorld: .page) }
     private func press(_ label: String) async throws {
-        let found = try await web.callAsyncJavaScript("const r=document.querySelector('dialog[open]')||document;const b=[...r.querySelectorAll('button')].find(b=>b.checkVisibility({visibilityProperty:true})&&b.textContent.trim().startsWith(l));b?.click();return !!b", arguments: ["l": label], contentWorld: .page)
+        let found = try await web.callAsyncJavaScript("const r=document.querySelector('dialog[open]')||document;const b=[...r.querySelectorAll('button')].find(b=>b.checkVisibility({visibilityProperty:true})&&(b.ariaLabel||b.textContent.trim()).startsWith(l));b?.click();return !!b", arguments: ["l": label], contentWorld: .page)
         XCTAssertEqual(found as? Bool, true, "No button \(label)")
         try await Task.sleep(for: .milliseconds(300))
     }

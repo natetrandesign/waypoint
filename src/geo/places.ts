@@ -232,6 +232,8 @@ export interface LocationSample {
   primary: string
   /** A sizeable city nearby, or null. */
   near: string | null
+  /** The country that city is in. */
+  nearCountry: string | null
   overWater: boolean
 }
 
@@ -250,7 +252,7 @@ export function sampleLocations(
     const { lat, lon } = fromUnit(p)
     const country = countryAt(lat, lon)
     const city = nearestCity(cities, p, nearKm, 100000)
-    out.push({ u, primary: country ?? waterAt(lat, lon), near: city ? city.name : null, overWater: country === null })
+    out.push({ u, primary: country ?? waterAt(lat, lon), near: city ? city.name : null, nearCountry: city ? countryName(city.country) : null, overWater: country === null })
   }
   return out
 }

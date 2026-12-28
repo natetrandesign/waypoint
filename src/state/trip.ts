@@ -22,6 +22,8 @@ export interface Stop {
 
 export interface Trip {
   title: string
+  /** False leaves the title off the video and the photo. */
+  showTitle: boolean
   stops: Stop[]
 }
 
@@ -40,14 +42,16 @@ export type TripAction =
   | { type: 'setDate'; id: string; date: string | null }
   | { type: 'setMode'; id: string; mode: Mode }
   | { type: 'setTitle'; title: string }
+  | { type: 'showTitle'; show: boolean }
   | { type: 'sortByDate' }
   | { type: 'replace'; trip: Trip }
 
-export const EMPTY_TRIP: Trip = { title: '', stops: [] }
+export const EMPTY_TRIP: Trip = { title: '', showTitle: true, stops: [] }
 
 /** An illustrative trip. Dates and transport modes are made up for the demo. */
 export const SAMPLE_TRIP: Trip = {
   title: 'Around Iberia',
+  showTitle: true,
   stops: [
     { id: 's-lisbon', name: 'Lisbon', country: 'PT', lat: 38.717, lon: -9.133, date: '2026-05-03', modeToNext: 'train' },
     { id: 's-porto', name: 'Porto', country: 'PT', lat: 41.15, lon: -8.61, date: '2026-05-06', modeToNext: 'plane' },
@@ -106,6 +110,8 @@ export function tripReducer(trip: Trip, action: TripAction): Trip {
       return { ...trip, stops: trip.stops.map((s) => (s.id === action.id ? { ...s, modeToNext: action.mode } : s)) }
     case 'setTitle':
       return { ...trip, title: action.title }
+    case 'showTitle':
+      return { ...trip, showTitle: action.show }
     case 'sortByDate': {
       // Stable sort. Stops without a date keep their place relative to their neighbours.
       const dated = trip.stops.filter((s) => s.date).sort((a, b) => a.date!.localeCompare(b.date!))
@@ -197,12 +203,13 @@ export const STORAGE_KEY = 'waypoint.trip.v1'
 export function loadTrip(): Trip {
   const raw = localStorage.getItem(STORAGE_KEY)
   if (!raw) return EMPTY_TRIP
-  const parsed = JSON.parse(raw) as { title?: unknown; stops?: unknown }
+  const parsed = JSON.parse(raw) as { title?: unknown; showTitle?: unknown; stops?: unknown }
   if (typeof parsed.title !== 'string' || !Array.isArray(parsed.stops)) {
     throw new Error('Saved trip in localStorage has an unexpected shape')
   }
   // Only the known fields are kept: older saves carry a mileage span setting that no longer exists.
-  return { title: parsed.title, stops: parsed.stops as Stop[] }
+  // A trip saved before the title could be left off shows it.
+  return { title: parsed.title, showTitle: parsed.showTitle !== false, stops: parsed.stops as Stop[] }
 }
 
 export function saveTrip(trip: Trip): void {

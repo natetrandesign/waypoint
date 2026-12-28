@@ -1,29 +1,20 @@
 // Draws one frame of the film for a given FrameState. Holds no animation state of its own.
 import {
   AdditiveBlending,
-  AmbientLight,
   BackSide,
   BufferAttribute,
   BufferGeometry,
   CircleGeometry,
-  CylinderGeometry,
-  DirectionalLight,
   DoubleSide,
-  DynamicDrawUsage,
   Group,
-  IcosahedronGeometry,
-  InstancedMesh,
   LineBasicMaterial,
   LineSegments,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
-  OctahedronGeometry,
+  type InterleavedBufferAttribute,
+  type Object3D,
   PerspectiveCamera,
-  PlaneGeometry,
   Points,
-  Quaternion,
   RingGeometry,
   Scene,
   ShaderMaterial,
@@ -34,24 +25,24 @@ import {
 import { Line2 } from 'three/examples/jsm/lines/Line2.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
-import { type Vec3, clamp, hash01, lerp, northTangent, rotateAround, slerp, toUnit } from '../geo/math'
+import { type Vec3, clamp, lerp, northTangent, rotateAround, slerp, toUnit } from '../geo/math'
 import type { City } from '../geo/places'
 import type { Mode } from '../state/trip'
 import { type MapDetail, loadMapDetail } from './detail'
 import type { Film } from './film'
 import { buildGlobeGeometry, colorizeLand, ownLand } from './globe'
 import { LandMaterial } from './landMaterial'
-import { type BeaconPoint, type NameBox, type ScreenPoint, type TownPoint, drawOverlay, drawPlaceNames, drawSky, drawTowns } from './overlay'
-import { type Palette, toColor } from './palette'
-import { type FrameState, planeAlt } from './timeline'
-import { type VehicleSet, buildVehicles } from './vehicles'
+import { type BeaconPoint, type NameBox, type ScreenPoint, type TownPoint, closingBand, drawOverlay, drawPlaceNames, drawSky, drawTowns } from './overlay'
+import { Hangar } from './hangar'
+import { PALETTES, type Palette, toColor } from './palette'
+import { type FrameState, planeAlt, sampleTimeline } from './timeline'
+import { World } from './world'
 
 const ROUTE_POINTS = 160
-const CLOUD_COUNT = 420
-const CITY_DOT_RADIUS = 0.0011
-/** Below this camera distance the city dots start to shrink. */
-const CITY_DOT_FULL_DIST = 0.3
+/** How large each vehicle is drawn, against the distance of the camera. */
+const SIZE: Record<Mode, number> = { plane: 0.36, train: 0.27, car: 0.26, boat: 0.27 }
 const V = (v: Vec3) => new Vector3(v[0], v[1], v[2])
 
 const HAZE_VERTEX = /* glsl */ `
@@ -117,37 +108,6 @@ const OCEAN_FRAGMENT = /* glsl */ `
   }
 `
 
-const TRAIL_VERTEX = /* glsl */ `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`
-// A streak that is solid at the vehicle and thins out to nothing behind it, soft at both edges.
-const TRAIL_FRAGMENT = /* glsl */ `
-  uniform vec3 color;
-  uniform float strength;
-  varying vec2 vUv;
-  void main() {
-    float along = pow(vUv.x, 1.6);
-    float across = 1.0 - smoothstep(0.35, 1.0, abs(vUv.y * 2.0 - 1.0));
-    gl_FragColor = vec4(color, along * across * strength);
-    #include <colorspace_fragment>
-  }
-`
-
-// The beam of light standing on the stop the vehicle is heading for: bright at the ground, gone at the top.
-const BEAM_FRAGMENT = /* glsl */ `
-  uniform vec3 color;
-  uniform float strength;
-  varying vec2 vUv;
-  void main() {
-    gl_FragColor = vec4(color, pow(1.0 - vUv.y, 1.7) * strength);
-    #include <colorspace_fragment>
-  }
-`
-
 // Towns after dark: a hot point with a soft edge. Bigger towns are larger and brighter.
 const LIGHTS_VERTEX = /* glsl */ `
   attribute float weight;
@@ -171,16 +131,6 @@ const LIGHTS_FRAGMENT = /* glsl */ `
     #include <colorspace_fragment>
   }
 `
-
-/** One strip behind the vehicle in its own space: nose is +X, so the strip runs toward -X. */
-function trailStrip(length: number, width: number, x: number, y: number, z: number, splay: number): PlaneGeometry {
-  const g = new PlaneGeometry(length, width)
-  g.rotateX(-Math.PI / 2)
-  g.translate(-length / 2, 0, 0)
-  g.rotateY(splay)
-  g.translate(x, y, z)
-  return g
-}
 
 /** A box on the canvas, in its own pixels. */
 export interface Area {
@@ -239,35 +189,27 @@ export class Stage {
   private readonly roadMaterial: LineMaterial
   private readonly roadCasingMaterial: LineMaterial
   private readonly detailGroup = new Group()
-  private readonly trailMaterial = new ShaderMaterial({
-    vertexShader: TRAIL_VERTEX,
-    fragmentShader: TRAIL_FRAGMENT,
-    uniforms: { color: { value: toColor([1, 0, 0]) }, strength: { value: 0 } },
-    transparent: true,
-    depthWrite: false,
-    side: DoubleSide,
-  })
-  /** What each mode leaves behind it: twin contrails for the plane, a V shaped wake for the boat. */
-  private readonly trails: Partial<Record<Mode, Group>> = {}
   private disposed = false
-  /** Resolves once terrain, lakes, rivers and roads are on the globe. The exporter waits for it. */
+  private readonly detail: Promise<MapDetail>
+  /** Resolves once terrain, lakes, rivers and roads are on the globe. */
   readonly ready: Promise<void>
   private readonly borders: LineSegments<never, LineBasicMaterial>
   private readonly coast: LineSegments<never, LineBasicMaterial>
   private readonly haze: Mesh<SphereGeometry, ShaderMaterial>
   private readonly glow: Mesh<SphereGeometry, ShaderMaterial>
-  private readonly clouds: InstancedMesh
-  private readonly sun = new DirectionalLight(0xffffff, 2.2)
-  private readonly vehicles: VehicleSet
-  private readonly vehicleRoot = new Group()
-  private readonly shadow: Mesh<CircleGeometry, MeshBasicMaterial>
+  /** Every part of the illustrated globe, shown by night and hidden in the film. */
+  private readonly drawn: Object3D[]
+  private readonly world: World
+  /** The vehicles. Only built for a film, since the app's own map never shows one. */
+  private hangar: Hangar | null = null
+  /** Roads and borders that follow the raised ground of the film's world. */
+  private readonly linesGroup = new Group()
+  private raised: Promise<void> | null = null
+  private readonly filmRoads = new LineMaterial({ linewidth: 2, transparent: true, opacity: 0, depthWrite: false })
+  private readonly filmBorders = new LineMaterial({ linewidth: 2, transparent: true, opacity: 0, depthWrite: false, dashed: false })
   private readonly routeGroup = new Group()
   private readonly pinGroup = new Group()
   private readonly graticule: LineSegments<BufferGeometry, LineBasicMaterial>
-  private cityDots: InstancedMesh | null = null
-  private cityDotSource: Vec3[] | null = null
-  private cityDotScale = 1
-  private readonly cityDotMaterial = new MeshBasicMaterial({ transparent: true, opacity: 0.9 })
   private routes: RouteLine[] = []
   private pins: Group[] = []
   private pinRing = new MeshBasicMaterial()
@@ -275,19 +217,19 @@ export class Stage {
   private lineMaterial: LineMaterial
   private casingMaterial: LineMaterial
   private ghostMaterial: LineMaterial
-  /** Marks the stop the vehicle is heading for: a beam, a turning marker above it and rings on the ground. */
+  /** Marks the stop the vehicle is heading for: rings that spread on the ground. */
   private readonly beacon = new Group()
-  private readonly beam: Mesh<CylinderGeometry, ShaderMaterial>
-  private readonly beaconHead: Mesh<OctahedronGeometry, MeshLambertMaterial>
   private readonly beaconRings: Mesh<RingGeometry, MeshBasicMaterial>[] = []
-  /** A small, soft copy of the picture under the words. The overlay cuts its frosted cards from it. */
-  private readonly frostMid: HTMLCanvasElement
+  /** A tiny copy of the picture, to read the light it gives off. */
   private readonly frost: HTMLCanvasElement
   private film: Film | null = null
+  private readonly scouts = [0, 1, 2].map(() => new PerspectiveCamera(40, 9 / 16, 0.01, 10))
   private palette: Palette
   private unit: number
   private painted = false
-  streakStrength = 1
+  streakStrength = 0
+  /** Told when the world's pictures could not be fetched. */
+  onFail: (e: unknown) => void = () => {}
   /** How the last still picture was framed. */
   fit: Fit = { h: 0, x: 0, y: 0 }
   private towns: readonly City[] = []
@@ -353,8 +295,6 @@ export class Stage {
     this.roadMaterial = new LineMaterial({ linewidth: 2.6 * px, transparent: true, opacity: 0 })
     for (const m of [this.riverMaterial, this.roadCasingMaterial, this.roadMaterial]) m.resolution.set(width, height)
 
-    this.clouds = this.buildClouds()
-    this.scene.add(this.clouds)
 
     this.lineMaterial = new LineMaterial({ linewidth: (7 * height) / 1920, transparent: true })
     this.casingMaterial = new LineMaterial({ linewidth: (15 * height) / 1920, transparent: true, opacity: 0.28, depthWrite: false })
@@ -364,62 +304,32 @@ export class Stage {
     this.ghostMaterial.resolution.set(width, height)
     this.scene.add(this.routeGroup, this.pinGroup)
 
-    this.beam = new Mesh(
-      new CylinderGeometry(0.35, 1, 1, 28, 1, true).translate(0, 0.5, 0),
-      new ShaderMaterial({
-        vertexShader: TRAIL_VERTEX,
-        fragmentShader: BEAM_FRAGMENT,
-        uniforms: { color: { value: toColor(palette.accent) }, strength: { value: 0 } },
-        transparent: true,
-        depthWrite: false,
-        side: DoubleSide,
-      }),
-    )
-    this.beaconHead = new Mesh(new OctahedronGeometry(1), new MeshLambertMaterial())
-    const ring = new RingGeometry(0.8, 1, 56).rotateX(-Math.PI / 2)
+    const ring = new RingGeometry(0.9, 1, 72).rotateX(-Math.PI / 2)
     for (let i = 0; i < 2; i++) {
       const mesh = new Mesh(ring, new MeshBasicMaterial({ transparent: true, depthWrite: false, side: DoubleSide }))
       this.beaconRings.push(mesh)
       this.beacon.add(mesh)
     }
-    this.beam.renderOrder = 5
-    this.beaconHead.renderOrder = 6
-    this.beacon.add(this.beam, this.beaconHead)
     this.beacon.visible = false
     this.scene.add(this.beacon)
 
-    this.frostMid = document.createElement('canvas')
-    this.frostMid.width = Math.ceil(width / 4)
-    this.frostMid.height = Math.ceil(height / 4)
     this.frost = document.createElement('canvas')
     this.frost.width = Math.ceil(width / 16)
     this.frost.height = Math.ceil(height / 16)
 
-    this.shadow = new Mesh(new CircleGeometry(1, 28), new MeshBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false }))
-    this.shadow.visible = false
-    this.scene.add(this.shadow)
-
-    this.vehicles = buildVehicles(palette)
-    for (const g of Object.values(this.vehicles.groups)) {
-      g.visible = false
-      this.vehicleRoot.add(g)
-    }
-    const trail = (mode: Mode, strips: PlaneGeometry[]) => {
-      const group = new Group()
-      for (const g of strips) group.add(new Mesh(g, this.trailMaterial))
-      group.visible = false
-      this.trails[mode] = group
-      this.vehicleRoot.add(group)
-    }
-    trail('plane', [trailStrip(2.6, 0.075, -0.05, -0.05, 0.2, 0), trailStrip(2.6, 0.075, -0.05, -0.05, -0.2, 0)])
-    trail('boat', [trailStrip(2.1, 0.16, -0.25, 0.012, 0.06, 0.27), trailStrip(2.1, 0.16, -0.25, 0.012, -0.06, -0.27)])
-    this.vehicleRoot.matrixAutoUpdate = false
-    this.scene.add(this.vehicleRoot)
-    this.scene.add(new AmbientLight(0xffffff, 1.9), this.sun, this.sun.target)
     this.scene.add(this.haze)
 
+    // The illustrated globe is what the app's night map is made of. The film has the satellite world instead.
+    this.drawn = [this.glow, this.ocean, this.graticule, this.land, this.detailGroup, this.borders, this.coast, this.haze]
+    const world = PALETTES.daylight.world
+    if (!world) throw new Error('The daylight palette has no world colours')
+    this.world = new World(this.renderer, height > 1200, world)
+    this.world.group.visible = false
+    this.scene.add(this.world.group, this.linesGroup)
+
     this.setPalette(palette)
-    this.ready = loadMapDetail().then((detail) => this.attachDetail(detail))
+    this.detail = loadMapDetail()
+    this.ready = this.detail.then((detail) => this.attachDetail(detail))
   }
 
   /**
@@ -446,8 +356,6 @@ export class Stage {
       m.linewidth = w * unit
       m.resolution.set(width, height)
     }
-    this.frostMid.width = Math.ceil(width / 4)
-    this.frostMid.height = Math.ceil(height / 4)
     this.frost.width = Math.ceil(width / 16)
     this.frost.height = Math.ceil(height / 16)
   }
@@ -500,6 +408,67 @@ export class Stage {
     })
   }
 
+  /**
+   * Resolves once the film can be drawn at full quality. The satellite world is only fetched for a film, so the app's own
+   * screens never wait for it.
+   */
+  prepare(): Promise<void> {
+    this.raised ??= Promise.all([this.detail, this.world.load()]).then(([detail]) => {
+      if (this.disposed) return
+      const raise = (from: ArrayLike<number>, material: LineMaterial, order: number) => {
+        const p = new Float32Array(from.length)
+        const v = new Vector3()
+        for (let i = 0; i < p.length; i += 3) {
+          v.set(from[i], from[i + 1], from[i + 2]).normalize()
+          v.multiplyScalar(1.00006 + this.world.heightAt(v)).toArray(p, i)
+        }
+        const g = new LineSegmentsGeometry()
+        g.setPositions(p)
+        const lines = new LineSegments2(g, material)
+        lines.frustumCulled = false
+        lines.renderOrder = order
+        this.linesGroup.add(lines)
+      }
+      raise((detail.roads.getAttribute('instanceStart') as InterleavedBufferAttribute).data.array, this.filmRoads, 0.3)
+      raise((this.borders.geometry as BufferGeometry).getAttribute('position').array, this.filmBorders, 0.2)
+      this.hangar = new Hangar(this.renderer, this.palette, this.height > 1200)
+      this.hangar.warm()
+      this.drawRoutes()
+      this.onDetail()
+    })
+    return this.raised
+  }
+
+  /** Called when better detail has arrived, so a paused picture can be drawn again. */
+  set onDetail(call: () => void) {
+    this.world.onArrive = call
+  }
+  get onDetail(): () => void {
+    return this.world.onArrive
+  }
+  /** Whether detail is still fading in. */
+  get settling(): boolean {
+    return this.world.group.visible && this.world.settling
+  }
+
+  /** For the exporter: draws a frame only once every tile it shows is in. */
+  async renderWhole(frame: FrameState): Promise<void> {
+    await this.prepare()
+    this.aim(this.camera, frame)
+    await this.world.settle(this.camera, this.ahead(frame), this.height)
+    this.render(frame)
+  }
+
+  /** The views the film reaches over the next seconds, so their tiles are fetched before they are needed. */
+  private ahead(frame: FrameState): PerspectiveCamera[] {
+    const tl = this.film?.timeline
+    if (!tl) return []
+    return [0.8, 1.8, 3].map((s, i) => {
+      this.aim(this.scouts[i], sampleTimeline(tl, frame.t + s))
+      return this.scouts[i]
+    })
+  }
+
   /** Faint lines every 15 degrees. They sit under the land, so they only show on water and give the sea a sense of speed. */
   private buildGraticule(): LineSegments<BufferGeometry, LineBasicMaterial> {
     const pts: number[] = []
@@ -516,75 +485,17 @@ export class Stage {
     return new LineSegments(g, new LineBasicMaterial({ transparent: true, opacity: 0.3 }))
   }
 
-  private setCityDots(dots: Vec3[]): void {
-    if (this.cityDotSource === dots) return
-    this.cityDotSource = dots
-    if (this.cityDots) {
-      this.scene.remove(this.cityDots)
-      this.cityDots.dispose()
-    }
-    const mesh = new InstancedMesh(new CircleGeometry(CITY_DOT_RADIUS, 32), this.cityDotMaterial, dots.length)
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage)
-    this.cityDots = mesh
-    this.cityDotScale = 0
-    this.scene.add(mesh)
-    this.scaleCityDots(1)
-  }
-
-  /**
-   * The dots are sized for the whole-globe shots. Close in, a fixed size would swell into a blob bigger
-   * than the stop pin, so they shrink with the camera distance to stay a small point on the map.
-   */
-  private scaleCityDots(scale: number): void {
-    const mesh = this.cityDots
-    const dots = this.cityDotSource
-    if (!mesh || !dots || Math.abs(scale - this.cityDotScale) < 0.01 * this.cityDotScale) return
-    this.cityDotScale = scale
-    const m = new Matrix4()
-    const q = new Quaternion()
-    const forward = new Vector3(0, 0, 1)
-    const size = new Vector3(scale, scale, scale)
-    dots.forEach((d, i) => {
-      const dir = V(d)
-      q.setFromUnitVectors(forward, dir)
-      m.compose(dir.clone().multiplyScalar(1.0006), q, size)
-      mesh.setMatrixAt(i, m)
-    })
-    mesh.instanceMatrix.needsUpdate = true
-  }
-
-  private buildClouds(): InstancedMesh {
-    const mesh = new InstancedMesh(
-      new IcosahedronGeometry(1, 2),
-      new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false }),
-      CLOUD_COUNT,
-    )
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage)
-    const m = new Matrix4()
-    const q = new Quaternion()
-    const up = new Vector3(0, 1, 0)
-    for (let i = 0; i < CLOUD_COUNT; i++) {
-      const y = 1 - 2 * hash01(i * 5 + 1)
-      const phi = hash01(i * 5 + 2) * Math.PI * 2
-      const r = Math.sqrt(1 - y * y)
-      const dir = new Vector3(r * Math.cos(phi), y, r * Math.sin(phi))
-      const size = 0.004 + hash01(i * 5 + 3) * 0.011
-      q.setFromUnitVectors(up, dir)
-      m.compose(dir.clone().multiplyScalar(1.016 + hash01(i * 5 + 4) * 0.03), q, new Vector3(size * 1.5, size * 0.5, size * 1.1))
-      mesh.setMatrixAt(i, m)
-    }
-    return mesh
-  }
 
   setPalette(p: Palette): void {
     if (this.palette === p && this.painted) return
+    const lifted = !!p.world
+    const relaid = lifted !== !!this.palette.world || !this.painted
     this.painted = true
     this.palette = p
     const night = p.night
     this.ocean.material.uniforms.glintStrength.value = night ? 0 : 0.2
     this.glow.material.uniforms.dusk.value = toColor(night?.dusk ?? p.atmosphere)
     this.glow.material.uniforms.duskStrength.value = night ? 1 : 0
-    this.clouds.visible = !night
     // Seen edge on, the haze would draw a pale seam between the ground and the dusk, so by night it lies closer.
     this.haze.scale.setScalar(night ? 0.9972 : 1)
     if (this.lights) {
@@ -602,7 +513,6 @@ export class Stage {
     this.roadMaterial.color.copy(toColor(p.road))
     this.roadCasingMaterial.color.copy(toColor(p.ink))
     this.graticule.material.color.copy(toColor(p.border))
-    this.cityDotMaterial.color.copy(toColor(p.border))
     this.coast.material.color.copy(toColor(p.border))
     this.haze.material.uniforms.color.value = toColor(p.atmosphere)
     this.glow.material.uniforms.color.value = toColor(p.atmosphere)
@@ -611,18 +521,47 @@ export class Stage {
     this.casingMaterial.color.copy(toColor(night ? p.accent : p.ink))
     this.casingMaterial.opacity = night ? 0.2 : 0.28
     this.ghostMaterial.color.copy(toColor(p.accent))
-    this.beam.material.uniforms.color.value = toColor(p.accent)
-    this.beaconHead.material.color.copy(toColor(p.accent))
     for (const r of this.beaconRings) r.material.color.copy(toColor(p.accent))
     this.pinRing.color.copy(toColor(p.ink))
     this.pinDot.color.copy(toColor(p.accent))
-    this.shadow.material.color.copy(toColor(p.ink))
-    this.trailMaterial.uniforms.color.value = toColor(p.snow)
-    this.vehicles.setPalette(p)
+    this.hangar?.setPalette(p)
+    this.filmRoads.color.copy(toColor(p.road))
+    this.filmBorders.color.copy(toColor(p.border))
+    for (const o of this.drawn) o.visible = !lifted
+    this.world.group.visible = this.linesGroup.visible = lifted
+    if (p.world) this.world.setLook(p.world)
+    // The route lies on the raised ground in the film and on the smooth globe by night.
+    if (relaid) this.drawRoutes()
   }
 
   setFilm(film: Film | null): void {
     this.film = film
+    this.drawRoutes()
+  }
+
+  /** How high the ground stands at a place, in the world being shown. */
+  private groundAt(p: Vec3 | Vector3): number {
+    return this.palette.world ? this.world.heightAt(p) : 0
+  }
+
+  /** The same, evened out over a stretch of ground as wide as `span`, so nothing that rides on it jolts. */
+  private evenGround(p: Vector3, along: Vector3, span: number): number {
+    if (!this.palette.world) return 0
+    let sum = 0
+    let total = 0
+    const q = new Vector3()
+    for (let i = -4; i <= 4; i++) {
+      const w = Math.exp((-i * i) / 6)
+      // Leaning on the higher ground keeps a vehicle on top of a ridge and out of the hill in front.
+      const h = this.world.heightAt(q.copy(p).addScaledVector(along, (i / 4) * span).normalize())
+      sum += w * h * h
+      total += w
+    }
+    return Math.sqrt(sum / total)
+  }
+
+  private drawRoutes(): void {
+    const film = this.film
     for (const r of this.routes) {
       r.line.geometry.dispose()
       r.casing.geometry.dispose()
@@ -633,14 +572,13 @@ export class Stage {
     this.routes = []
     this.pins = []
     if (!film) return
-    this.setCityDots(film.cityDots)
 
     for (const leg of film.timeline.legs) {
       const pts: number[] = []
       for (let i = 0; i < ROUTE_POINTS; i++) {
         const u = i / (ROUTE_POINTS - 1)
         const p = slerp(leg.a, leg.b, u)
-        const r = 1.0009 + planeAlt(leg.cruiseAlt, u)
+        const r = (this.palette.world ? 1.00012 + this.groundAt(p) : 1.0009) + planeAlt(leg.cruiseAlt, u)
         pts.push(p[0] * r, p[1] * r, p[2] * r)
       }
       const make = (material: LineMaterial, order: number) => {
@@ -665,7 +603,7 @@ export class Stage {
       ring.renderOrder = 3
       dot.renderOrder = 4
       pin.add(ring, dot)
-      pin.position.copy(V(stop)).multiplyScalar(1.0011)
+      pin.position.copy(V(stop)).multiplyScalar(this.palette.world ? 1.0002 + this.groundAt(stop) : 1.0011)
       pin.lookAt(V(stop).multiplyScalar(2))
       this.pinGroup.add(pin)
       this.pins.push(pin)
@@ -794,12 +732,8 @@ export class Stage {
     return `rgb(${Math.round(r / total)} ${Math.round(g / total)} ${Math.round(b / total)})`
   }
 
-  /**
-   * With a still view given, the film's words are left off and each place is named beside its pin instead.
-   * It is for the map behind the app's own screens. The film and the export never pass one.
-   */
-  render(frame: FrameState | null, idleSeconds = 0, still: Still | null = null): void {
-    const state = frame ?? (still ? this.windowSeat(idleSeconds) : this.idleState(idleSeconds))
+  /** Points a camera at one instant of the film. */
+  private aim(camera: PerspectiveCamera, state: FrameState): { anchor: Vector3; heading: Vector3; up: Vector3 } {
     const up = V(state.focus)
     const travel = V(state.heading)
     const heading = travel.clone().applyAxisAngle(up, state.cam.yaw)
@@ -807,21 +741,40 @@ export class Stage {
     const dist = state.cam.dist
     const vehicleIn = state.vehicle ? clamp(state.vehicle.scale, 0, 1) : 0
 
-    const anchor = up.clone().multiplyScalar(1 + state.focusAlt + dist * 0.02 * vehicleIn)
+    const anchor = up.clone().multiplyScalar(1 + this.evenGround(up, travel, dist * 0.4) + state.focusAlt + dist * 0.03 * vehicleIn)
     const back = heading.clone().multiplyScalar(-Math.cos(pitch)).addScaledVector(up, Math.sin(pitch))
-    this.camera.position.copy(anchor).addScaledVector(back, dist)
+    camera.position.copy(anchor).addScaledVector(back, dist)
     // Look a little ahead of the vehicle so it sits in the lower third with the road in front of it.
-    // On the closing shot, aim a little below the middle of the route. The route then sits in the upper
-    // part of the frame, clear of the mileage block.
-    const target = anchor.clone().addScaledVector(travel, dist * 0.2 * vehicleIn).addScaledVector(heading, -dist * 0.05 * state.outroAlpha)
-    this.camera.up.copy(heading).multiplyScalar(Math.sin(pitch)).addScaledVector(up, Math.cos(pitch))
-    this.camera.lookAt(target)
-    this.camera.fov = state.cam.fov
-    this.camera.near = Math.max(0.0004, dist * 0.03)
-    this.camera.far = this.camera.position.length() + 1.3
-    this.camera.aspect = this.width / this.height
-    this.camera.clearViewOffset()
-    this.camera.updateMatrixWorld()
+    const target = anchor.clone().addScaledVector(travel, dist * 0.05 * vehicleIn).addScaledVector(heading, dist * 0.13 * vehicleIn)
+    camera.up.copy(heading).multiplyScalar(Math.sin(pitch)).addScaledVector(up, Math.cos(pitch))
+    camera.lookAt(target)
+    camera.fov = state.cam.fov
+    camera.near = Math.max(0.0004, dist * 0.03)
+    camera.far = camera.position.length() + 1.3
+    camera.aspect = this.width / this.height
+    camera.clearViewOffset()
+    camera.updateMatrixWorld()
+    return { anchor, heading, up }
+  }
+
+  /** Where each stop is on screen for this camera. */
+  private stopPoints(camera: PerspectiveCamera): ScreenPoint[] {
+    return (this.film?.timeline.stops ?? []).map((stop) => {
+      const p = V(stop).multiplyScalar(1 + this.groundAt(stop))
+      const facing = p.dot(camera.position.clone().sub(p)) > 0
+      const v = p.clone().project(camera)
+      return { x: (v.x * 0.5 + 0.5) * this.width, y: (-v.y * 0.5 + 0.5) * this.height, visible: facing && v.z < 1 }
+    })
+  }
+
+  /**
+   * With a still view given, the film's words are left off and each place is named beside its pin instead.
+   * It is for the map behind the app's own screens. The film and the export never pass one.
+   */
+  render(frame: FrameState | null, idleSeconds = 0, still: Still | null = null): void {
+    const state = frame ?? (still ? this.windowSeat(idleSeconds) : this.idleState(idleSeconds))
+    const { anchor, heading, up } = this.aim(this.camera, state)
+    const dist = state.cam.dist
     // How tall the film's frame would be at this framing. Pins keep one size on screen whatever it is.
     let framed = this.height
     if (still && frame) {
@@ -834,18 +787,44 @@ export class Stage {
     }
     // From the window the horizon sits in the upper part of the open area, with the ground below the words.
     else if (still) this.camera.setViewOffset(this.width, this.height, 0, this.height * 0.5 - (still.area.y + still.area.height * (this.width > this.height ? 0.42 : 0.62)), this.width, this.height)
+    // On the closing shot the route glides to the middle of the space between the words.
+    let settled: ScreenPoint[] = []
+    if (this.film && !still && state.outroAlpha > 0) {
+      const { top, bottom } = closingBand(this.ctx, this.film)
+      const tl = this.film.timeline
+      const end = this.scouts[0]
+      this.aim(end, sampleTimeline(tl, tl.duration))
+      settled = this.stopPoints(end)
+      const seen = settled.filter((q) => q.visible).map((q) => q.y)
+      const down = seen.length ? (((top + bottom) / 2) * this.height) / 1920 - (Math.min(...seen) + Math.max(...seen)) / 2 : 0
+      settled = settled.map((q) => ({ ...q, y: q.y + down }))
+      this.camera.setViewOffset(this.width, this.height, 0, -down * state.outroAlpha, this.width, this.height)
+    }
 
     const right = new Vector3().crossVectors(heading, up)
-    this.sun.target.position.copy(anchor)
-    this.sun.position.copy(anchor).addScaledVector(up, 1).addScaledVector(right, 0.7).addScaledVector(heading, -0.5)
+    const sunDir = up.clone().addScaledVector(right, 0.7).addScaledVector(heading, -0.5).normalize()
 
     // Small detail fades in as the camera comes down, so the whole-globe shots stay clean.
     const closeness = clamp((Math.log(1.5) - Math.log(dist)) / (Math.log(1.5) - Math.log(0.22)), 0, 1)
-    this.scaleCityDots(Math.min(1, dist / CITY_DOT_FULL_DIST))
-    // By night the towns are lit, so the plain dots step aside.
-    if (this.cityDots) this.cityDots.visible = !this.palette.night
+    if (this.palette.world) {
+      // One sun for the whole film, in the north west of wherever the camera is, so ranges keep the same lit side.
+      const north = V(northTangent(state.focus))
+      const east = new Vector3().crossVectors(north, up)
+      this.world.sunDir.copy(up).multiplyScalar(0.7).addScaledVector(east, -0.56).addScaledVector(north, 0.44).normalize()
+      this.prepare().catch((e: unknown) => this.onFail(e))
+      if (this.world.loaded) this.world.request(this.camera, frame ? this.ahead(frame) : [], this.height)
+      this.world.frame(this.camera, anchor, dist, state.t)
+      // Lines ride a touch higher the further off they are seen from, or the slopes would cut into them.
+      this.linesGroup.scale.setScalar(1 + dist * 0.0022)
+      this.filmRoads.opacity = 0.34 * closeness
+      this.filmBorders.opacity = 0.3 * clamp(closeness * 2, 0, 1)
+      this.filmRoads.linewidth = 1.7 * this.unit
+      this.filmBorders.linewidth = 2 * this.unit
+      this.filmRoads.resolution.set(this.width, this.height)
+      this.filmBorders.resolution.set(this.width, this.height)
+      this.linesGroup.children.forEach((o) => (o.visible = closeness > 0.01))
+    }
     if (this.lights) this.lights.material.uniforms.size.value = Math.min(this.height, this.width * 2) * (frame ? 0.014 + 0.012 * closeness : 0.006 + 0.008 * closeness)
-    const sunDir = this.sun.position.clone().sub(anchor).normalize()
     this.landMaterial.uniforms.sunDir.value.copy(sunDir)
     this.ocean.material.uniforms.sunDir.value.copy(sunDir)
     this.landMaterial.uniforms.closeness.value = closeness
@@ -875,26 +854,21 @@ export class Stage {
       // Sized from the camera, so it reads at any zoom, and it grows as the vehicle closes in.
       const size = dist * 0.55 + this.camera.position.distanceTo(to) * 0.22
       this.beacon.visible = true
-      this.beacon.position.copy(to).multiplyScalar(1.001)
+      const base = 1.0004 + this.groundAt(to)
+      this.beacon.position.copy(to).multiplyScalar(base + dist * 0.002)
       this.beacon.quaternion.setFromUnitVectors(UP_Y, to)
-      this.beam.scale.set(size * 0.014, size * 0.5 * ahead, size * 0.014)
-      this.beam.material.uniforms.strength.value = 0.9 * ahead
-      const headHeight = size * 0.17
-      this.beaconHead.position.set(0, headHeight + Math.sin(state.t * 2.2) * size * 0.006, 0)
-      this.beaconHead.scale.set(size * 0.022 * ahead, size * 0.034 * ahead, size * 0.022 * ahead)
-      this.beaconHead.rotation.y = state.t * 1.7
       this.beaconRings.forEach((r, i) => {
-        const phase = (state.t * 0.55 + i * 0.5) % 1
-        r.scale.setScalar(size * (0.018 + 0.07 * phase))
-        r.material.opacity = (1 - phase) * 0.85 * ahead
+        const phase = (state.t * 0.42 + i * 0.5) % 1
+        r.scale.setScalar(size * (0.02 + 0.075 * phase))
+        r.material.opacity = (1 - phase) * (1 - phase) * 0.95 * ahead
       })
-      // The name tag hangs above the marker. It is hidden when the globe is in the way.
-      const top = to.clone().multiplyScalar(1.001 + headHeight + size * 0.05)
+      // The name tag stands on the place. It is hidden when the globe is in the way.
+      const top = to.clone().multiplyScalar(base + dist * 0.004)
       const ray = top.clone().sub(this.camera.position)
       const reach = ray.length()
       ray.divideScalar(reach)
       const along = clamp(-this.camera.position.dot(ray), 0, reach)
-      const clear = this.camera.position.clone().addScaledVector(ray, along).length() > 1.0004
+      const clear = this.camera.position.clone().addScaledVector(ray, along).length() > 0.9995
       const v = top.clone().project(this.camera)
       if (clear && v.z < 1) beaconPoint = { x: (v.x * 0.5 + 0.5) * this.width, y: (-v.y * 0.5 + 0.5) * this.height, alpha: ahead }
     }
@@ -904,23 +878,14 @@ export class Stage {
       pin.scale.setScalar(Math.max(0.0001, reveal * dist * 0.0135 * (still ? (0.72 * 1920 * this.unit) / framed : 1)))
     })
 
-    for (const g of Object.values(this.vehicles.groups)) g.visible = false
-    for (const g of Object.values(this.trails)) g.visible = false
-    this.shadow.visible = false
-    if (state.vehicle && state.vehicle.scale > 0.001) this.placeVehicle(state, dist)
-
+    // Until the satellite world is in there is only sky, never a route hanging over nothing.
+    const bare = !!this.palette.world && !this.world.loaded
+    this.routeGroup.visible = this.pinGroup.visible = !bare
+    if (bare) this.beacon.visible = false
     this.renderer.render(this.scene, this.camera)
+    if (state.vehicle && state.vehicle.scale > 0.001 && !bare) this.placeVehicle(state, dist)
 
-    const points: ScreenPoint[] = []
-    if (this.film) {
-      const v = new Vector3()
-      for (const stop of this.film.timeline.stops) {
-        const p = V(stop)
-        const facing = p.dot(this.camera.position.clone().sub(p)) > 0
-        v.copy(p).project(this.camera)
-        points.push({ x: (v.x * 0.5 + 0.5) * this.width, y: (-v.y * 0.5 + 0.5) * this.height, visible: facing && v.z < 1 })
-      }
-    }
+    const points = this.stopPoints(this.camera)
 
     drawSky(this.ctx, this.width, this.height, this.palette)
     this.ctx.drawImage(this.renderer.domElement, 0, 0, this.width, this.height)
@@ -932,56 +897,30 @@ export class Stage {
       this.townNames = towns ? drawTowns(this.ctx, this.palette, this.townPoints(), at ? { town: towns.picked!, ...at } : null, towns.grow, points, taken, still.scale, { ...names, top: towns.top, bottom: towns.bottom }) : []
     }
     if (this.film && frame && !still) {
-      const mid = this.frostMid.getContext('2d')
-      const small = this.frost.getContext('2d')
-      if (!mid || !small) throw new Error('This browser could not create a 2D canvas for the frosted cards')
-      mid.drawImage(this.canvas, 0, 0, this.frostMid.width, this.frostMid.height)
-      small.drawImage(this.frostMid, 0, 0, this.frost.width, this.frost.height)
-      drawOverlay(this.ctx, this.width, this.height, state, this.film, this.palette, points, this.streakStrength, this.frost, beaconPoint)
+      drawOverlay(this.ctx, this.width, this.height, state, this.film, this.palette, points, this.streakStrength, beaconPoint, settled)
     }
   }
 
   private placeVehicle(state: FrameState, dist: number): void {
     const v = state.vehicle!
-    const mode: Mode = v.mode
-    const size = dist * 0.27 * v.scale
     const up = V(v.pos)
-    const forward = V(v.heading).applyAxisAngle(new Vector3().crossVectors(V(v.heading), up).normalize(), v.climb)
-    const side = new Vector3().crossVectors(forward, up).normalize()
-    const top = new Vector3().crossVectors(side, forward).normalize()
-
-    // Small motions that tell the modes apart: the plane banks, the boat rolls, the car and train sit flat.
-    const wobble = new Matrix4()
-    let lift = 0
-    if (mode === 'plane') {
-      wobble.makeRotationX(Math.sin(state.t * 1.4) * 0.1)
-      lift = size * 0.1
-    } else if (mode === 'boat') {
-      wobble.makeRotationX(Math.sin(state.t * 2.3) * 0.09).multiply(new Matrix4().makeRotationZ(Math.sin(state.t * 1.7) * 0.05))
-      lift = Math.sin(state.t * 2.3) * size * 0.012
-    } else if (mode === 'car') {
-      lift = Math.abs(Math.sin(state.t * 9)) * size * 0.008
-    }
-
-    const position = up.clone().multiplyScalar(1.0009 + v.alt).addScaledVector(top, lift + size * 0.03)
-    const basis = new Matrix4().makeBasis(forward, top, side).multiply(wobble)
-    basis.scale(new Vector3(size, size, size)).setPosition(position)
-    this.vehicleRoot.matrix.copy(basis)
-    this.vehicleRoot.matrixWorldNeedsUpdate = true
-    this.vehicles.groups[mode].visible = true
-    const trail = this.trails[mode]
-    if (trail) {
-      trail.visible = true
-      // The trail only shows while the vehicle is moving, and grows with its speed.
-      this.trailMaterial.uniforms.strength.value = (mode === 'plane' ? 0.85 : 0.7) * clamp(state.speed * 1.6, 0, 1) * v.scale
-    }
-
-    this.shadow.visible = true
-    this.shadow.position.copy(up).multiplyScalar(1.0007)
-    this.shadow.lookAt(up.clone().multiplyScalar(2))
-    const spread = 1 + v.alt / Math.max(dist, 1e-4)
-    this.shadow.scale.set(size * 0.42 * spread, size * 0.26 * spread, 1)
-    this.shadow.material.opacity = 0.22 / spread
+    const forward = V(v.heading)
+    const size = dist * SIZE[v.mode] * v.scale
+    const ground = this.evenGround(up, forward, size * 0.5)
+    this.hangar?.draw(this.camera, this.world.sunDir, {
+      mode: v.mode,
+      at: up.clone().multiplyScalar(1.00012 + ground + v.alt),
+      up,
+      forward,
+      size,
+      height: v.alt,
+      climb: v.climb,
+      bank: v.bank,
+      air: v.air,
+      run: v.run / (dist * SIZE[v.mode]),
+      speed: clamp(state.speed * 1.4, 0, 1),
+      t: state.t,
+    })
   }
 
   dispose(): void {
@@ -992,30 +931,24 @@ export class Stage {
     this.lights?.geometry.dispose()
     this.lights?.material.dispose()
     this.ocean.material.dispose()
-    this.trailMaterial.dispose()
-    for (const g of Object.values(this.trails)) for (const m of g.children) (m as Mesh).geometry.dispose()
+    this.world.dispose()
+    this.hangar?.dispose()
+    for (const o of this.linesGroup.children) (o as LineSegments2).geometry.dispose()
+    this.filmRoads.dispose()
+    this.filmBorders.dispose()
     this.lakeMaterial.dispose()
     this.shoreMaterial.dispose()
     this.stateMaterial.dispose()
     this.riverMaterial.dispose()
     this.roadMaterial.dispose()
     this.roadCasingMaterial.dispose()
-    this.vehicles.dispose()
     this.ocean.geometry.dispose()
     this.haze.geometry.dispose()
     this.glow.geometry.dispose()
-    this.clouds.geometry.dispose()
     this.graticule.geometry.dispose()
-    this.cityDots?.dispose()
-    this.cityDotMaterial.dispose()
-    this.shadow.geometry.dispose()
     this.lineMaterial.dispose()
     this.casingMaterial.dispose()
     this.ghostMaterial.dispose()
-    this.beam.geometry.dispose()
-    this.beam.material.dispose()
-    this.beaconHead.geometry.dispose()
-    this.beaconHead.material.dispose()
     this.beaconRings[0].geometry.dispose()
     for (const r of this.beaconRings) r.material.dispose()
     this.renderer.dispose()

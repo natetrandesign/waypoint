@@ -38,7 +38,7 @@ for (const e of root.querySelectorAll('*')) {
   }
 
   const text = [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim())
-  const field = e.matches('input:not([type=radio]):not([type=range]), textarea')
+  const field = e.matches('input:not([type=radio]):not([type=range]):not([type=checkbox]), textarea')
   if (!text.length && !field) continue
   sizes.add(c.fontSize)
   if (e.scrollWidth > e.clientWidth + 1 && c.overflow !== 'visible' && e.clientWidth) problems.push(`"${name(e)}" is cut off`)

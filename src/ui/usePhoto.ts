@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PHOTO_SHAPES, routePhoto } from '../export/routePhoto'
 import type { Film } from '../scene/film'
 import { canShare, fileName } from './ExportDialog'
@@ -30,23 +30,27 @@ export function usePhoto(film: Film | null, shapeId: ShapeId, wanted: boolean): 
   if (!shape) throw new Error(`No photo shape called ${shapeId}`)
   const made = latest && latest.film === film && latest.shape === shapeId ? latest : null
   const needed = wanted && !made
+  const madeOne = useRef(false)
 
   useEffect(() => {
     if (!film || !needed) return
     let stale = false
     setError(null)
-    routePhoto(film, shape).then(
+    // Once there has been a photo, a new one waits for a pause, so a title being typed does not make one for every letter.
+    const timer = setTimeout(() => routePhoto(film, shape).then(
       (blob) => {
         if (stale) return
-        const file = new File([blob], fileName(film.title, 'jpg'), { type: blob.type })
+        const file = new File([blob], fileName(film.name, 'jpg'), { type: blob.type })
+        madeOne.current = true
         setLatest({ film, shape: shape.id, url: URL.createObjectURL(file), file })
       },
       (e: unknown) => {
         if (!stale) setError(`The photo could not be made. ${e instanceof Error ? e.message : String(e)}`)
       },
-    )
+    ), madeOne.current ? 350 : 0)
     return () => {
       stale = true
+      clearTimeout(timer)
     }
   }, [film, shape, needed])
 

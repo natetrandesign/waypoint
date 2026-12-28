@@ -13,6 +13,18 @@ export const smoothstep = (e0: number, e1: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+/**
+ * How a journey covers ground: it gathers speed, holds a steady pace, then slows. `ramp` is the share of the time spent
+ * on each end. Speed itself starts and ends gently, so nothing jerks.
+ */
+export const travel = (t: number, ramp = 0.36) => {
+  const x = clamp(t, 0, 1)
+  const gather = (u: number) => ramp * (u * u * u - (u * u * u * u) / 2)
+  const covered = x < ramp ? gather(x / ramp) : x > 1 - ramp ? 1 - ramp - gather((1 - x) / ramp) : ramp / 2 + (x - ramp)
+  return covered / (1 - ramp)
+}
+/** The pace of `travel`: 0 at both ends, 1 through the steady middle. */
+export const pace = (t: number, ramp = 0.36) => smoothstep(0, ramp, t) * (1 - smoothstep(1 - ramp, 1, t))
 export const easeOutCubic = (t: number) => 1 - Math.pow(1 - clamp(t, 0, 1), 3)
 export const easeOutBack = (t: number) => {
   const c = 1.70158

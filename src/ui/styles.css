@@ -321,7 +321,7 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 .app[data-stops='none'] .stagepane { visibility: hidden; }
 .preview {
   /* As tall as the window allows, but never so wide that it covers the list or the map between them. */
-  --film-h: min(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--margin) - 2 * var(--inset) - var(--g1) - 2 * var(--control), 30vw * 16 / 9);
+  --film-h: min(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--margin) - 2 * var(--inset) - 2 * var(--g1) - 3 * var(--control), 30vw * 16 / 9);
   position: relative; display: flex; flex-direction: column; gap: var(--g1); width: calc(max(272px, var(--film-h) * 9 / 16) + 2 * var(--inset)); align-self: flex-start; padding: var(--inset); border-radius: var(--r-panel); isolation: isolate;
 }
 .film-light { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; border-radius: inherit; filter: blur(32px) saturate(1.4) brightness(0.5); opacity: 0.6; clip-path: inset(0 round var(--r-panel)); pointer-events: none; }
@@ -330,9 +330,10 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 .preview-canvas, .hero-canvas { animation: fade var(--slow) var(--ease) backwards; }
 .preview-canvas { display: block; width: 100%; height: 100%; }
 .preview-loading, .preview-hint { position: absolute; left: 0; right: 0; margin: 0; padding: var(--g2); text-align: center; font-weight: 600; pointer-events: none; }
+/* Both sit over the film, so they carry their own dark strip. */
+.preview-loading, .preview-hint { background: var(--night); }
 .preview-loading { top: 50%; }
-/* The hint sits over the bright film, so it carries its own dark strip. */
-.preview-hint { bottom: 0; background: var(--night); }
+.preview-hint { bottom: 0; }
 .controls { display: flex; flex-direction: column; min-width: 0; }
 /* Both sliders start and end on the same edges: the label is as wide as the two buttons above it. */
 .transport, .clip { display: flex; align-items: center; gap: var(--g1); min-height: var(--control); }
@@ -342,6 +343,19 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 .clip-value { order: 2; }
 .clip .scrubber { order: 1; }
 .clip-value, .timecode { min-width: 80px; text-align: right; font-size: var(--t-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* What the title says, and whether there is one. */
+.title-row > * { order: 3; }
+.title-row { display: flex; align-items: center; gap: var(--g1); min-height: var(--control); }
+.title-row label { flex: none; width: calc(2 * var(--control) + var(--g1)); font-size: var(--t-small); font-weight: 600; color: var(--ink-soft); }
+.title-row > input { flex: 1; width: 100%; min-width: 0; height: var(--control); padding: 0 var(--g2); border: 0; border-radius: var(--r-nested); background: var(--well); text-overflow: ellipsis; }
+.title-row > input:disabled { opacity: 0.7; }
+.switch { flex: none; display: grid; justify-items: end; }
+.switch input { -webkit-appearance: none; appearance: none; display: grid; align-items: center; width: 48px; height: var(--control); margin: 0; background: none; cursor: pointer; }
+.switch input::before, .switch input::after { content: ''; grid-area: 1 / 1; border-radius: var(--r-capsule); transition: background var(--quick) var(--ease), transform var(--quick) var(--ease); }
+.switch input::before { height: 28px; background: var(--well); box-shadow: inset 0 0 0 1px var(--rule); }
+.switch input::after { width: 20px; height: 20px; margin-left: 4px; background: var(--ink-soft); }
+.switch input:checked::before { background: var(--ink); }
+.switch input:checked::after { background: var(--navy); transform: translateX(20px); }
 /* The length is already shown beside the slider, and the film's height leaves no room for a third line. */
 .clip-note { display: none; }
 
@@ -433,6 +447,7 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
   /* On Share the choice takes the name's place, so the film and the photo keep their height. */
   .exports, .share-choice { animation: fade var(--standard) var(--ease); }
   .topbar:has(.share-choice) { padding-left: var(--edge-l); }
+  .app[data-view='share'] .exports { margin-left: auto; }
   .share-choice .segmented { width: 152px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--glass-shadow); }
 
   /* Where you are is a lighter pane in the tray. It is not the brightest thing on any screen. */
@@ -484,10 +499,10 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
 
   /*
     Share: the film, lit by itself, with clear space all round it, and the controls on glass under it. The panel is two rows
-    of 48 with 8 between them and 16 above and below, for a video and for a photo. The film gets what is left.
+    of 48 with 8 between them and 16 above and below. The film gets what is left.
   */
   .app[data-view='share'] .preview {
-    --panel-h: calc(2 * var(--control) + var(--g1) + 2 * var(--g2));
+    --panel-h: calc(3 * var(--control) + 2 * var(--g1) + 2 * var(--g2));
     --film-h: calc(100dvh - var(--top) - var(--foot) - var(--panel-h) - var(--g2) - var(--g3));
     --film-w: min(100vw - var(--edge-l) - var(--edge-r), var(--film-h) * 9 / 16);
     position: static; align-items: stretch; gap: var(--g3); width: 100%; height: 100%; padding: calc(var(--top) + var(--g2)) var(--edge-r) var(--foot) var(--edge-l); border-radius: 0;
@@ -504,14 +519,43 @@ button, input, select, textarea { font: inherit; color: inherit; caret-color: va
   .app[data-view='share'] .controls { position: relative; z-index: 1; padding: var(--g2) var(--inset); border-radius: var(--r-panel); background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--glass-shadow); }
   /* Both rows share three columns, so the sliders start and end together and get all the width that is left. */
   .app[data-view='share'] .controls:not(.controls-photo) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--g1) var(--g2); }
-  .transport, .clip { display: contents; }
-  .clip-head label { width: auto; min-width: var(--control); }
+  .transport, .clip, .controls-film .title-row { display: contents; }
+  .clip-head label, .title-row label { width: auto; min-width: var(--control); }
+  .title-row > input { border-radius: calc(var(--r-panel) - var(--g2)); }
+  /* While the title is typed, everything moves up by as much as the keyboard would cover it. */
+  .app[data-view='share'] .preview { translate: 0 calc(-1 * var(--lift, 0px)); transition: translate var(--standard) var(--ease); }
   .clip-value, .timecode { min-width: 32px; }
   /* The photo stands where the film does, with a panel as tall as the film's, so nothing moves when one is changed for the other. */
   .app[data-view='share'] .photo { position: relative; z-index: 1; flex: none; height: var(--film-h); margin: auto 0; }
   .app[data-view='share'] .photo img { max-height: var(--film-h); box-shadow: 0 0 0 1px var(--rule), var(--glass-shadow); }
+  .film-tap { display: none; }
+  /*
+    Held upright, the film is as wide as the phone. The choice above it and the tabs below it lie on the parts of the film that
+    are kept free of words for Instagram's own buttons. A tap anywhere on it brings the controls up.
+  */
+  @media (min-height: 501px) {
+    .share-choice { position: absolute; left: 50%; transform: translateX(-50%); }
+    .app[data-view='share'] .preview:not(:has(.controls-photo)) { --film-w: min(100vw, (100dvh - env(safe-area-inset-top)) * 9 / 16); padding: env(safe-area-inset-top) 0 0; gap: 0; }
+    .app[data-view='share'] .preview-frame { margin: 0 auto; border-radius: 0; box-shadow: none; background: none; -webkit-mask-image: linear-gradient(transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+    .app[data-view='share'] :is(.preview-hint, .preview-loading) { left: var(--edge-l); right: var(--edge-r); width: fit-content; margin-inline: auto; border-radius: var(--r-capsule); }
+    .app[data-view='share'] .preview-hint { top: calc(var(--top) - env(safe-area-inset-top) + var(--g2)); bottom: auto; }
+    .app[data-view='share'] .film-tap { display: block; position: absolute; z-index: 1; inset: var(--top) 0 calc(var(--foot) - var(--g1)); padding: 0; border: 0; background: none; cursor: pointer; }
+    /* The film makes room for the controls, so its words stay clear of them. */
+    .app[data-view='share'] .preview-frame { transition: translate var(--standard) var(--ease); }
+    .app[data-view='share'] .preview:has(.controls-film[data-open='true']) .preview-frame { translate: 0 -40px; }
+    .film-tap-mark { position: absolute; right: var(--edge-r); bottom: 0; display: grid; place-items: center; width: var(--control); height: var(--control); border-radius: var(--r-capsule); background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--glass-shadow); color: var(--ink); transition: opacity var(--quick) var(--ease), transform var(--standard) var(--ease); }
+    .film-tap[aria-expanded='true'] .film-tap-mark { opacity: 0; transform: translateY(-16px); }
+    .app[data-view='share'] .controls-film { position: absolute; left: var(--edge-l); right: var(--edge-r); bottom: calc(var(--g2) + env(safe-area-inset-bottom)); animation: none; transition: opacity var(--standard) var(--ease), transform var(--standard) var(--ease), visibility 0s; }
+    .app[data-view='share'] .controls-film[data-open='false'] { opacity: 0; transform: translateY(24px); visibility: hidden; transition: opacity var(--quick) var(--ease-leave), transform var(--quick) var(--ease-leave), visibility 0s var(--quick); }
+    /* Safari still tells VoiceOver about a slider that is only invisible, so a closed panel has none. */
+    .app[data-view='share'] .controls-film[data-open='false'] .scrubber { display: none; transition: display var(--quick) allow-discrete; }
+    /* The controls take the tabs' place while they are up, so they never lie over the words in the film. */
+    .viewtabs { transition: opacity var(--standard) var(--ease), visibility 0s; }
+    .app[data-view='share']:has(.controls-film[data-open='true']) .viewtabs { opacity: 0; visibility: hidden; transition: opacity var(--quick) var(--ease-leave), visibility 0s var(--quick); }
+  }
+  /* A photo has two rows of settings, so its panel is two rows tall and the photo gets the rest. */
+  .app[data-view='share'] .preview:has(.controls-photo) { --panel-h: calc(2 * var(--control) + 3 * var(--g2)); }
   .app[data-view='share'] .controls-photo { justify-content: center; gap: var(--g2); min-height: var(--panel-h); }
-  .controls-photo .setting-label { padding-bottom: var(--g2); }
   .stagepane > .notice { position: absolute; z-index: 1; inset: var(--top) var(--edge-r) auto var(--edge-l); }
 
   .tune { position: absolute; z-index: 2; inset: var(--top) var(--edge-r) var(--foot) auto; }

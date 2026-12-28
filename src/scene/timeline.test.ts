@@ -37,6 +37,25 @@ describe('timeline', () => {
     }
   })
 
+  it('moves like something with weight: no whip round at a stop, no sudden start', () => {
+    const tl = buildTimeline(SAMPLE_TRIP)!
+    const fps = 60
+    const speeds = (t: number) => {
+      const a = sampleTimeline(tl, t)
+      const b = sampleTimeline(tl, t + 1 / fps)
+      return { turn: angleBetween(a.heading, b.heading) * fps, zoom: Math.log(b.cam.dist / a.cam.dist) * fps, pan: (angleBetween(a.focus, b.focus) * fps) / a.cam.dist }
+    }
+    let prev = speeds(0)
+    for (let t = 1 / fps; t < tl.duration - 1 / fps; t += 1 / fps) {
+      const s = speeds(t)
+      expect(s.turn).toBeLessThan((100 * Math.PI) / 180)
+      expect(Math.abs(s.turn - prev.turn) * fps).toBeLessThan(2.6)
+      expect(Math.abs(s.zoom - prev.zoom) * fps).toBeLessThan(5)
+      expect(Math.abs(s.pan - prev.pan) * fps).toBeLessThan(1)
+      prev = s
+    }
+  })
+
   it('draws each leg once and leaves it drawn', () => {
     const tl = buildTimeline(SAMPLE_TRIP)!
     const end = sampleTimeline(tl, tl.duration)

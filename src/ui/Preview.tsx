@@ -1,5 +1,5 @@
-import { type Ref, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
-import { Pause, Play, RotateCcw } from 'lucide-react'
+import { type Dispatch, type Ref, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import type { Film } from '../scene/film'
 import { DISPLAY, DISPLAY_WEIGHT, SANS } from '../scene/overlay'
 import type { Palette } from '../scene/palette'
@@ -7,17 +7,19 @@ import { Stage } from '../scene/stage'
 import { sampleTimeline } from '../scene/timeline'
 import { exportSeconds } from '../export/exportVideo'
 import type { View } from '../App'
+import type { Trip, TripAction } from '../state/trip'
 import { Choice } from './ExportDialog'
 import type { City } from '../geo/places'
 import { HeroMap, lightTowns, shareLight, touchMap } from './heroView'
 import { letGo, reducedMotion } from './motion'
 import { PhotoView } from './PhotoView'
+import { TitleField } from './TitleField'
 import { type Photo, SHAPE_OPTIONS, type ShapeId } from './usePhoto'
 import { PACE_MAX, PACE_MIN, PACE_STEP, formatClock } from '../export/settings'
 
 // The preview is shown small, so it draws 36 percent fewer pixels than 720 by 1280. The export is not affected.
-const PREVIEW_WIDTH = 576
-const PREVIEW_HEIGHT = 1024
+const PREVIEW_WIDTH = 720
+const PREVIEW_HEIGHT = 1280
 
 export interface PreviewHandle {
   /** Call just before one picture gives way to another. The one on show now fades over the next. */
@@ -28,6 +30,8 @@ export interface PreviewHandle {
 
 interface Props {
   ref: Ref<PreviewHandle>
+  trip: Trip
+  dispatch: Dispatch<TripAction>
   film: Film | null
   palette: Palette
   streakStrength: number
@@ -55,8 +59,9 @@ interface Props {
 /** Where the clip ends, in film time. The file holds the last frame for a moment, so the preview does too. */
 const endOf = (film: Film, pace: number) => exportSeconds(film, pace) / pace
 
-export function Preview({ film, palette, streakStrength, stopCount, pace, onPace, visible, backdrop, narrow, view, photo, shape, onShape, picked, onPick, onMoved, ref }: Props) {
+export function Preview({ trip, dispatch, film, palette, streakStrength, stopCount, pace, onPace, visible, backdrop, narrow, view, photo, shape, onShape, picked, onPick, onMoved, ref }: Props) {
   const paceId = useId()
+  const controlsId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage | null>(null)
@@ -99,8 +104,12 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
     return () => panelsRef.current?.disconnect()
   })
   const [playing, setPlaying] = useState(false)
+  /** On a phone held upright the film has the screen, and its controls come up when it is tapped. */
+  const [controls, setControls] = useState(false)
   const [time, setTime] = useState(0)
   const [ready, setReady] = useState(false)
+  /** The film's satellite world is only fetched once the film is first shown. */
+  const [worldIn, setWorldIn] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const end = film ? endOf(film, pace) : 0
   const length = formatClock(end * pace)
@@ -126,6 +135,8 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
       stage.streakStrength = streakStrength
       stage.setFilm(filmRef.current)
       stageRef.current = stage
+      stage.onDetail = redraw
+      stage.onFail = (e) => setError(e instanceof Error ? e.message : String(e))
       stage.canvas.className = 'preview-canvas'
       frameRef.current?.appendChild(stage.canvas)
       setReady(true)
@@ -136,10 +147,15 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
         (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
       )
 
+      let askedForWorld = false
       /** The film at its own size, in its own daylight, and the light it throws on the screen round it. */
       const drawFilm = (f: Film | null, seconds: number) => {
         stage.resize(PREVIEW_WIDTH, PREVIEW_HEIGHT)
         stage.setPalette(paletteRef.current)
+        if (!askedForWorld) {
+          askedForWorld = true
+          stage.prepare().then(() => setWorldIn(true), stage.onFail)
+        }
         stage.render(f ? sampleTimeline(f.timeline, Math.min(timeRef.current, f.timeline.duration)) : null, seconds)
         const light = lightRef.current?.getContext('2d')
         if (light) light.drawImage(stage.canvas, 0, 0, light.canvas.width, light.canvas.height)
@@ -186,7 +202,7 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
             dirtyRef.current = moving
           } else {
             if (visibleRef.current) drawFilm(f, 0)
-            dirtyRef.current = false
+            dirtyRef.current = visibleRef.current && stage.settling
           }
         }
       }
@@ -281,13 +297,51 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
     dirtyRef.current = true
   }
 
+  // The keyboard would cover the title at the foot of a phone, so the picture and its controls rise over it.
+  useEffect(() => {
+    const root = rootRef.current
+    const seen = window.visualViewport
+    if (!narrow || !root || !seen) return
+    let foot: number | null = null
+    const lift = () => root.style.setProperty('--lift', `${foot === null ? 0 : Math.max(0, foot + 16 - seen.offsetTop - seen.height)}px`)
+    const onFocus = (e: FocusEvent) => {
+      if (!(e.target instanceof HTMLInputElement) || e.target.type !== 'text') return
+      foot = e.target.getBoundingClientRect().bottom
+      lift()
+    }
+    const onBlur = () => {
+      foot = null
+      lift()
+    }
+    root.addEventListener('focusin', onFocus)
+    root.addEventListener('focusout', onBlur)
+    seen.addEventListener('resize', lift)
+    seen.addEventListener('scroll', lift)
+    return () => {
+      root.removeEventListener('focusin', onFocus)
+      root.removeEventListener('focusout', onBlur)
+      seen.removeEventListener('resize', lift)
+      seen.removeEventListener('scroll', lift)
+    }
+  }, [narrow])
+
+  /** Holds the film where its title stands, so a change to the title is seen as it is made. */
+  const showOpening = () => {
+    if (!film) return
+    setPlayingBoth(false)
+    const opening = film.timeline.segments[0]
+    seek(opening.t0 + (opening.t1 - opening.t0) * 0.3)
+  }
+
   // Off screen the film pauses. Coming back on screen, it goes back to the start, and plays unless reduced motion is asked for.
   const wasVisible = useRef(visible)
   useEffect(() => {
     if (visible === wasVisible.current) return
     wasVisible.current = visible
-    if (!visible) setPlayingBoth(false)
-    else if (filmRef.current) {
+    if (!visible) {
+      setPlayingBoth(false)
+      setControls(false)
+    } else if (filmRef.current) {
       seek(0)
       if (!reducedMotion()) setPlayingBoth(true)
     }
@@ -315,12 +369,13 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
         />
       )}
       <div className="preview-frame" ref={frameRef} hidden={!!photo}>
-        {!ready && <p className="preview-loading">Drawing the globe</p>}
+        {(!ready || (!backdrop && !worldIn)) && !error && <p className="preview-loading">Drawing the globe</p>}
         {ready && stopCount === 1 && <p className="preview-hint">Add a second stop to see the journey.</p>}
       </div>
       {photo && (
         <div className="controls controls-photo">
-          <Choice legend="Shape" value={shape} options={SHAPE_OPTIONS} onChange={onShape} />
+          <TitleField trip={trip} dispatch={dispatch} />
+          <Choice legend="Shape" plain value={shape} options={SHAPE_OPTIONS} onChange={onShape} />
           {photo.error && (
             <p className="notice notice-error" role="alert">
               {photo.error}
@@ -328,7 +383,14 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
           )}
         </div>
       )}
-      <div className="controls" hidden={!!photo}>
+      {narrow && film && !photo && !backdrop && (
+        <button className="film-tap" onClick={() => setControls((open) => !open)} aria-expanded={controls} aria-controls={controlsId} aria-label={controls ? 'Hide controls' : 'Show controls'}>
+          <span className="film-tap-mark">
+            <SlidersHorizontal size={20} strokeWidth={2.2} aria-hidden />
+          </span>
+        </button>
+      )}
+      <div className="controls controls-film" id={controlsId} data-open={controls} hidden={!!photo}>
         <div className="transport">
           <button className="button button-round" onClick={toggle} disabled={!film} aria-label={playing ? 'Pause preview' : 'Play preview'}>
             {playing ? <Pause size={20} strokeWidth={2.2} aria-hidden /> : <Play size={20} strokeWidth={2.2} aria-hidden />}
@@ -387,6 +449,7 @@ export function Preview({ film, palette, streakStrength, stopCount, pace, onPace
             {end * pace > 60 && <p className="clip-note">Over a minute long. Drag left for a shorter, faster video.</p>}
           </div>
         )}
+        {film && stopCount >= 2 && <TitleField trip={trip} dispatch={dispatch} onEdit={showOpening} />}
       </div>
     </div>
   )

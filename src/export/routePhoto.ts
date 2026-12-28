@@ -33,7 +33,7 @@ export async function routePhoto(film: Film, shape: PhotoShape): Promise<Blob> {
 
     const ctx = stage.canvas.getContext('2d')
     if (!ctx) throw new Error('This browser could not create a 2D canvas')
-    const lines = wrap(ctx, film.title, shape.title, width - 2 * MARGIN)
+    const lines = film.title === null ? [] : wrap(ctx, film.title, shape.title, width - 2 * MARGIN)
     const lead = shape.title * 1.05
     const summaryY = height - shape.foot
     const titleTop = summaryY - SUMMARY * 1.7 - lines.length * lead

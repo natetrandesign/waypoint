@@ -1,7 +1,7 @@
 import { type Dispatch, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { CarFront, Mic, Plane, Sailboat, TrainFront } from 'lucide-react'
 import { type City, loadCities, placeLine } from '../geo/places'
-import { MODE_LABEL, type Stop, type TripAction } from '../state/trip'
+import { EMPTY_TRIP, MODE_LABEL, type Stop, type TripAction } from '../state/trip'
 import { VOICE_EXAMPLES } from '../voice/examples'
 import { type Listener, type ListenerError, SILENCE_LIMIT_MS, createListener, isSupported } from '../voice/listener'
 import { type ParsedTrip, cleanTranscript, parseTrip } from '../voice/parse'
@@ -82,7 +82,7 @@ export function VoiceDialog({ stops, dispatch, onAdded, onClose }: Props) {
 
   const apply = (replace: boolean) => {
     if (phase.kind !== 'review') throw new Error('Nothing to add yet')
-    if (replace) dispatch({ type: 'replace', trip: { title: '', stops: [] } })
+    if (replace) dispatch({ type: 'replace', trip: EMPTY_TRIP })
     let previousId = replace ? null : (stops[stops.length - 1]?.id ?? null)
     for (const s of phase.parsed.stops) {
       const id = crypto.randomUUID()

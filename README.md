@@ -14,11 +14,11 @@ Live: https://waypoint-topaz-iota.vercel.app
 - **Plan by voice.** Tap the mic in the search bar and describe the trip the way you would tell a friend: "um, we started in Lisbon, took the train up to Porto, then flew to Barcelona". Filler words are dropped and pauses of up to 6 seconds are fine. Greyed-out examples show what to say. The stops and modes it heard are shown for checking before anything is added, and the words can be corrected by hand. Typing works too, for browsers without speech recognition.
 - **Mode per leg.** Plane, car, train or boat between each pair of stops. The first guess flies long hops and sea crossings, and keeps a road or rail trip on the ground for legs up to 1,600 km. A boat leg over land or a car leg over water gets a plain warning and still renders.
 - **Miles in the video.** The film counts the miles up leg by leg, then closes on the total with a split by mode. The editor only shows the distance of each leg.
-- **Terrain.** Shaded relief, contour lines, forest, dry land and snow painted over the country colours, plus lakes, rivers, main roads and state lines that fade in as the camera comes down.
+- **The world.** NASA satellite land and sea floor on a globe with raised mountains, drifting cloud and a band of air, with main roads and borders that fade in as the camera comes down. Sharp tiles load along the route.
 - **Chase camera.** The film opens on the whole globe, dives to the first stop, then follows each vehicle from behind and to one side. The side alternates per leg.
 - **Where am I.** A ticker shows the country or sea under the vehicle and the nearest city, updated along the leg.
-- **Words in the film.** Each arrival shows the stop number, the city and the country. The closing card shows the route, total miles and places.
-- **Export.** Frame by frame in the browser, no upload. A 35 second 1080p film took about 7 seconds in Chrome on a recent Mac.
+- **Words in the film.** Each arrival shows the country over the city, and the miles travelled run through the whole film. The closing shot shows the route, the miles for each way of travelling and the number of places.
+- **Export.** Frame by frame in the browser, no upload. The 38 second 1080p sample film took about 8 seconds in Chrome on a recent Mac.
 - **Clip length.** A slider under the preview, from half to one and a half times the natural length. Shorter plays faster, and the export matches the preview.
 - **Export settings.** Size (720p, 1080p, 2K, 4K, all vertical 9:16), frames a second (24, 30, 60), and file type (MP4, MOV, WebM). Options the browser cannot encode are greyed out. Choices are remembered on the device.
 
@@ -56,8 +56,10 @@ The whole film is a pure function of time. `buildTimeline(trip)` lays out the se
 | Country, sea and city lookup | `src/geo/places.ts` |
 | Trip state, sample trip, formatting | `src/state/trip.ts` |
 | Timeline and camera | `src/scene/timeline.ts` |
-| Globe geometry, palette, vehicles | `src/scene/globe.ts`, `palette.ts`, `vehicles.ts` |
-| Terrain shader and map detail loader | `src/scene/landMaterial.ts`, `detail.ts` |
+| The film's satellite world | `src/scene/world.ts` |
+| Vehicles, the tools they are built with, and how they are lit | `src/scene/vehicles.ts`, `modelKit.ts`, `hangar.ts` |
+| Night map: globe geometry, terrain shader, map detail | `src/scene/globe.ts`, `landMaterial.ts`, `detail.ts` |
+| Colours | `src/scene/palette.ts` |
 | Renderer and on-screen text | `src/scene/stage.ts`, `overlay.ts` |
 | Video export and its settings | `src/export/exportVideo.ts`, `settings.ts` |
 | Voice: listening, reading a spoken trip, accuracy tests | `src/voice/` |
@@ -93,13 +95,14 @@ On the tuned set the model got 10 as text and 9 from audio. Every audio miss tra
 ## Known limits
 
 - Export needs WebCodecs H.264 encoding. Chrome and Edge have it. Safari and Firefox are untested, and the export dialog says so when the encoder is missing.
-- Terrain is shaded relief on a smooth globe, not raised 3D mountains. The height data is about 10 km per pixel, so close shots are soft.
-- Forest, dry land and snow are estimated from the colours of a satellite image. They are a sketch, not a land cover survey.
+- The satellite picture is about 1.9 km per pixel. The closest shots add made-up grain so the ground does not look soft, and mountains are drawn 3.6 times their real height. Clouds are generated, not real weather.
+- The satellite world adds about 48 MB of files to the app. A film loads about 6.5 MB of it first, then the tiles along its route.
+- On the night map, forest, dry land and snow are estimated from the colours of a satellite image. They are a sketch, not a land cover survey.
 - Roads are main highways only, and coverage is thin in Africa and South America in the source data.
 - Distances are in miles only.
 - Every export option is open to everyone. `settings.ts` marks 2K, 4K and 60 fps as `premium` for a later paid tier, and nothing reads that mark yet.
 - 4K files are large. A 53 second 4K clip came out at 245 MB and is held in memory until downloaded.
-- No sound. The whooshes are visual only (a field of view kick and speed streaks).
+- No sound.
 - Ground legs follow a great circle, not real roads or rails.
 - Towns under 15,000 people are not in the search.
 - Legs under 250 km ignore water, because the coarse coastline cannot tell a coast road from a crossing. A short ferry hop defaults to car with no warning.
@@ -128,8 +131,22 @@ python3 -I scripts/build_map_detail.py
 ## Data and credits
 
 - Country shapes: [Natural Earth](https://www.naturalearthdata.com/) (public domain) through [world-atlas](https://github.com/topojson/world-atlas).
+The files in `public/world/` are the film's world. Put these three in `data-src/` and run the second script. It takes about 75 seconds.
+
+| File | Folder on `assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/` |
+| --- | --- |
+| `world.200407.3x21600x10800.jpg` | `bmng-base/july/` |
+| `gebco_08_rev_elev_21600x10800.jpg` | `topography/` |
+| `gebco_08_rev_bath_21600x10800.jpg` | `bathymetry/` |
+
+```bash
+python3 scripts/build_world.py
+```
+
 - Roads, lakes, rivers and state lines: Natural Earth (public domain).
 - Elevation and land cover: derived from NASA imagery. Check the licence notes in the two repos above before commercial use.
+- The film's satellite land, heights and sea floor: Blue Marble Next Generation, NASA Earth Observatory. Heights and depths are from GEBCO.
+
 - Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0) through [all-the-cities](https://github.com/zeke/all-the-cities).
 - Fonts: Piazzolla and Archivo (SIL Open Font License), self hosted through Fontsource.
 - Video muxing: [Mediabunny](https://mediabunny.dev/).

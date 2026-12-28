@@ -67,8 +67,8 @@ export async function exportVideo(film: Film, palette: Palette, options: ExportO
   output.addVideoTrack(source, { frameRate: fps })
 
   try {
-    // Terrain and roads load after the stage is built. Wait so the first frames are not bare.
-    await stage.ready
+    // The world loads after the stage is built. Wait so the first frames are not bare.
+    await stage.prepare()
     await output.start()
     const duration = film.timeline.duration
     const frames = Math.ceil(exportSeconds(film, settings.pace) * fps)
@@ -78,7 +78,7 @@ export async function exportVideo(film: Film, palette: Palette, options: ExportO
         throw new ExportCancelledError()
       }
       // A shorter clip plays the same film faster: file time is film time multiplied by the pace.
-      stage.render(sampleTimeline(film.timeline, Math.min(i / fps / settings.pace, duration)))
+      await stage.renderWhole(sampleTimeline(film.timeline, Math.min(i / fps / settings.pace, duration)))
       await source.add(i / fps, 1 / fps)
       options.onProgress((i + 1) / frames)
       // Let the page paint the progress bar and notice a cancel click.

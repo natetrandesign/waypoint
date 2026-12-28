@@ -159,13 +159,13 @@ final class InteractionAudit: XCTestCase {
     func testShareChangesBetweenVideoAndPhoto() {
         sample()
         tab("Share").tap()
-        see(button("Pause"), "Share did not open on the video", 10)
+        see(button("Show controls"), "Share did not open on the video", 10)
         let choice = { (name: String) in self.page.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch }
         choice("Photo").tap()
         see(button("Export photo"), "Photo does not offer Export photo")
-        XCTAssertFalse(button("Pause").exists, "The film's controls are still there with the photo")
+        XCTAssertFalse(button("Show controls").exists, "The film's controls are still there with the photo")
         choice("Video").tap()
-        see(button("Pause"), "The film did not come back", 10)
+        see(button("Show controls"), "The film did not come back", 10)
         see(button("Export video"), "Video does not offer Export video")
         choice("Photo").tap()
         tab("Map").tap(); tab("Share").tap()
@@ -232,13 +232,20 @@ final class InteractionAudit: XCTestCase {
     func testVideoPlaysPausesAndScrubs() {
         sample()
         tab("Share").tap()
-        see(button("Pause"), "The video did not start by itself", 10)
+        see(button("Show controls"), "The film did not open", 10)
+        sleep(3); keep("video-full")
+        XCTAssertFalse(button("Pause").exists, "The controls are up before anyone asked for them")
+        button("Show controls").tap()
+        see(button("Pause"), "The video did not start by itself, or a tap did not bring its controls")
+        sleep(1); keep("video-controls")
         button("Pause").tap()
         see(button("Play"), "Pause did not pause")
         let clock = page.staticTexts.matching(NSPredicate(format: "label MATCHES '\\s*0:[0-9]{2}\\s*'")).firstMatch
         let length = text("0:35")
         let before = clock.label
-        drag(page.sliders.element(boundBy: 0), to: 0.7)
+        // A drag has to start on the thumb, which has moved on with the film.
+        let played = Double(before.trimmingCharacters(in: .whitespaces).split(separator: ":").last ?? "") ?? 0
+        drag(page.sliders.element(boundBy: 0), to: 0.7, from: 0.03 + played / 35 * 0.94)
         XCTAssertNotEqual(clock.label, before, "Dragging the film's slider did not move the film")
         keep("video-scrubbed")
         drag(page.sliders.element(boundBy: 1), to: 0.1, from: 0.5)
@@ -248,6 +255,35 @@ final class InteractionAudit: XCTestCase {
         button("Play").tap()
         see(button("Pause"), "Play did nothing once the film had ended")
         XCTAssert(["0:00", "0:01", "0:02", "0:03"].contains(clock.label.trimmingCharacters(in: .whitespaces)), "Play did not go back to the start: \(clock.label)")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
+        XCTAssert(button("Pause").waitForNonExistence(timeout: 5), "A tap on the film did not put the controls away")
+        see(button("Show controls"), "The controls cannot be brought back")
+    }
+
+    /// The title is chosen where the video is made: any words, or none.
+    func testShareTitleCanBeChangedOrLeftOff() {
+        sample()
+        tab("Share").tap()
+        see(button("Show controls"), "The film did not open", 10)
+        button("Show controls").tap()
+        let title = page.textFields["Title"].firstMatch
+        see(title, "Share has no title field")
+        XCTAssertEqual(title.value as? String, "Around Iberia")
+        // After the last word, where a finger goes to add to a title.
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap(); title.typeText(" again"); sleep(2)
+        XCTAssertLessThan(title.frame.maxY, app.keyboards.firstMatch.frame.minY, "The keyboard covers the title")
+        see(button("Play"), "The film did not hold still for its title")
+        keep("title-typing")
+        title.typeText("\n"); sleep(2); keep("title-typed")
+        XCTAssertEqual(title.value as? String, "Around Iberia again")
+        let show = page.switches["Show title"].firstMatch
+        show.tap(); sleep(2); keep("title-off")
+        XCTAssertFalse(title.isEnabled, "A title that is off can still be typed in")
+        page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Photo'")).firstMatch.tap()
+        see(page.images.matching(NSPredicate(format: "label BEGINSWITH 'Map of'")).firstMatch, "The photo was never made", 20)
+        sleep(1); keep("title-off-photo")
+        page.switches["Show title"].firstMatch.tap(); sleep(3); keep("title-on-photo")
+        XCTAssertEqual(page.textFields["Title"].firstMatch.value as? String, "Around Iberia again", "Turning the title off lost its words")
     }
 
     func testExportMakesAVideo() {
@@ -289,7 +325,7 @@ final class InteractionAudit: XCTestCase {
         see(text("4 stops"), "The route does not say 4 stops")
         sleep(3); keep("flight-route")
         tab("Share").tap()
-        see(button("Pause"), "The video did not start by itself", 10)
+        see(button("Show controls"), "The film did not open", 10)
         for i in 1...4 { sleep(5); keep("flight-film-\(i)") }
         button("Export video").tap()
         see(text("long, about"), "The export sheet did not open")
@@ -333,6 +369,7 @@ final class InteractionAudit: XCTestCase {
         button("Add as stop").tap(); see(text("added to Cities"), "Not added"); try check("map-added")
         tab("Cities").tap(); try check("cities")
         tab("Share").tap(); try check("video")
+        button("Show controls").tap(); sleep(1); try check("video-controls")
         page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Photo'")).firstMatch.tap()
         see(page.images.matching(NSPredicate(format: "label BEGINSWITH 'Map of'")).firstMatch, "The photo was never made", 20); try check("photo")
     }

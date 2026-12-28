@@ -1,8 +1,8 @@
 // The words on top of the globe. Drawn on the same canvas that gets exported, so the video carries them.
 // All sizes are in 1080 x 1920 units and scaled by k, which keeps the preview and the export identical.
-import { clamp, easeOutCubic, hash01, smoothstep } from '../geo/math'
+import { clamp, hash01, lerp, smoothstep } from '../geo/math'
 import { MODE_LABEL, formatCount } from '../state/trip'
-import type { Film } from './film'
+import type { Film, PassingPlace } from './film'
 import { type Palette, css } from './palette'
 import type { FrameState } from './timeline'
 
@@ -10,10 +10,6 @@ import type { FrameState } from './timeline'
 export const DISPLAY = '"Piazzolla Variable"'
 export const DISPLAY_WEIGHT = 750
 export const SANS = '"Archivo Variable"'
-
-// Corners in 1080 x 1920 units. A label sits 36 inside its card, so its corner is the card's less 36 and the two share a centre.
-const CARD_CORNER = 44
-const LABEL_CORNER = CARD_CORNER - 36
 
 export interface ScreenPoint {
   x: number
@@ -124,34 +120,22 @@ function fitDisplay(ctx: CanvasRenderingContext2D, text: string, size: number, m
   return s
 }
 
-function pill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, k: number, p: Palette, align: 'left' | 'center' = 'left'): number {
-  ctx.font = `600 ${34 * k}px ${SANS}`
-  const padX = 26 * k
-  const height = 64 * k
-  const width = ctx.measureText(text).width + padX * 2
-  const left = align === 'center' ? x - width / 2 : x
-  ctx.fillStyle = css(p.pill)
-  ctx.beginPath()
-  ctx.roundRect(left, y, width, height, LABEL_CORNER * k)
-  ctx.fill()
-  ctx.fillStyle = css(p.pillText)
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(text, left + padX, y + height / 2 + 2 * k)
-  return width
-}
-
 /**
  * Draws a number with every digit in a slot of the same width, so a counting figure does not shake
  * from side to side as its digits change. Returns the width drawn.
  */
-function steadyNumber(ctx: CanvasRenderingContext2D, text: string, x: number, baseline: number, size: number, align: 'left' | 'center'): number {
+function steadyNumber(ctx: CanvasRenderingContext2D, text: string, x: number, baseline: number, size: number, align: 'left' | 'right'): number {
   ctx.font = `${DISPLAY_WEIGHT} ${size}px ${DISPLAY}`
   const slot = ctx.measureText('0').width
   const chars = [...text]
   const widths = chars.map((c) => (c >= '0' && c <= '9' ? slot : ctx.measureText(c).width))
   const total = widths.reduce((a, b) => a + b, 0)
-  let cx = align === 'center' ? x - total / 2 : x
+  let cx = align === 'right' ? x - total : x
+  if (align === 'left') {
+    // A narrow first digit has space on both sides of its slot. The figure moves over so its ink starts on the edge.
+    const first = ctx.measureText(chars[0])
+    cx -= (widths[0] - first.width) / 2 - first.actualBoundingBoxLeft
+  }
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   chars.forEach((c, i) => {
@@ -159,41 +143,6 @@ function steadyNumber(ctx: CanvasRenderingContext2D, text: string, x: number, ba
     cx += widths[i]
   })
   return total
-}
-
-const MODE_SHADE = [1, 0.62, 0.4, 0.24]
-
-// How much pale tint lies over the blurred picture. Low, so the land keeps its colour behind the words.
-const GLASS_TINT = 0.46
-// Some cards lie over black space, where the low tint would leave navy words on dark grey:
-// the opening title, the closing cards of a wide trip, and flights, whose low camera sees past the horizon.
-const GLASS_TINT_OVER_SPACE = 0.8
-
-/**
- * A frosted card: the blurred picture shows through a pale tint, with a hairline round the edge.
- * The words sit on these instead of on a dark band, so the map stays visible around and behind them.
- */
-function glass(ctx: CanvasRenderingContext2D, frost: HTMLCanvasElement, w: number, h: number, k: number, p: Palette, x: number, y: number, gw: number, gh: number, alpha: number, tint = GLASS_TINT): void {
-  if (alpha < 0.01) return
-  const sx = frost.width / w
-  const sy = frost.height / h
-  ctx.save()
-  ctx.beginPath()
-  ctx.roundRect(x, y, gw, gh, CARD_CORNER * k)
-  ctx.clip()
-  ctx.globalAlpha = alpha
-  ctx.imageSmoothingEnabled = true
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(frost, x * sx, y * sy, gw * sx, gh * sy, x, y, gw, gh)
-  ctx.fillStyle = css(p.glass, tint)
-  ctx.fillRect(x, y, gw, gh)
-  // Half of this line is clipped away, which leaves a thin bright edge inside the card.
-  ctx.lineWidth = 4 * k
-  ctx.strokeStyle = css(p.glass, 0.6)
-  ctx.beginPath()
-  ctx.roundRect(x, y, gw, gh, CARD_CORNER * k)
-  ctx.stroke()
-  ctx.restore()
 }
 
 /** Width of a number drawn by steadyNumber at this size. */
@@ -233,13 +182,13 @@ export interface NameBox {
   y: number
 }
 
+/** The open part of a still map. A name may go to either side of its pin, whichever the route and the other names leave clear. */
 interface NameArea {
+  left: number
   right: number
   top: number
   bottom: number
   gap: number
-  /** Given for the still maps. A name may then go to either side of its pin, whichever the route and the other names leave clear. */
-  left?: number
 }
 
 /** How much of the route runs under a name, as a count of points along the lines. Another stop's pin counts for a whole line. */
@@ -256,7 +205,6 @@ function routeUnder(points: readonly ScreenPoint[], own: ScreenPoint, box: { x0:
 
 /** The name of each place beside its pin, for a still view of the whole route. Names that would cover one another are left out. */
 export function drawPlaceNames(ctx: CanvasRenderingContext2D, film: Film, p: Palette, points: ScreenPoint[], k: number, reveal: readonly number[], area: NameArea): NameBox[] {
-  const placed: { x: number; y: number }[] = []
   const boxes: NameBox[] = []
   const seen = new Set<string>()
   const alpha = ctx.globalAlpha
@@ -265,26 +213,20 @@ export function drawPlaceNames(ctx: CanvasRenderingContext2D, film: Film, p: Pal
     const pt = points[i]
     if (!pt || !pt.visible || seen.has(stop.name)) return
     const wide = ctx.measureText(stop.name).width
-    // Names sit to the right of their pin, or to the left when they would run off the frame.
-    let flip = pt.x + area.gap + wide > area.right
     const ly = pt.y - 4 * k
     if (ly < area.top || ly > area.bottom) return
-    if (area.left !== undefined) {
-      const { left, right, gap } = area
-      const sides = [false, true].map((toLeft) => {
-        const box = toLeft ? { x0: pt.x - gap - wide, x1: pt.x - gap, y: ly } : { x0: pt.x + gap, x1: pt.x + gap + wide, y: ly }
-        const free = box.x0 >= left && box.x1 <= right && !boxes.some((b) => box.x0 < b.x1 + 16 * k && box.x1 > b.x0 - 16 * k && Math.abs(b.y - ly) < 46 * k)
-        return { toLeft, box, cost: free ? routeUnder(points, pt, box, 24 * k) : Infinity }
-      })
-      const best = sides[1].cost < sides[0].cost ? sides[1] : sides[0]
-      if (best.cost === Infinity) return
-      flip = best.toLeft
-      boxes.push(best.box)
-    }
+    const { left, right, gap } = area
+    const sides = [false, true].map((toLeft) => {
+      const box = toLeft ? { x0: pt.x - gap - wide, x1: pt.x - gap, y: ly } : { x0: pt.x + gap, x1: pt.x + gap + wide, y: ly }
+      const free = box.x0 >= left && box.x1 <= right && !boxes.some((b) => box.x0 < b.x1 + 16 * k && box.x1 > b.x0 - 16 * k && Math.abs(b.y - ly) < 46 * k)
+      return { toLeft, box, cost: free ? routeUnder(points, pt, box, 24 * k) : Infinity }
+    })
+    const best = sides[1].cost < sides[0].cost ? sides[1] : sides[0]
+    if (best.cost === Infinity) return
+    const flip = best.toLeft
+    boxes.push(best.box)
     const lx = flip ? pt.x - area.gap : pt.x + area.gap
-    if (area.left === undefined && placed.some((q) => Math.abs(q.x - lx) < 220 * k && Math.abs(q.y - ly) < 52 * k)) return
     seen.add(stop.name)
-    placed.push({ x: lx, y: ly })
     // A name comes up with its pin.
     ctx.globalAlpha = alpha * clamp(reveal[i], 0, 1)
     ctx.textAlign = flip ? 'right' : 'left'
@@ -313,7 +255,7 @@ export interface TownPoint<T> {
  * Names the largest towns in view, quietly, so there is something to aim at. They keep clear of the route, its own
  * names and one another. The one that was tapped has a ring and is always named. Returns where each name went.
  */
-export function drawTowns<T extends { name: string }>(ctx: CanvasRenderingContext2D, p: Palette, towns: Iterable<TownPoint<T>>, picked: TownPoint<T> | null, grow: number, points: readonly ScreenPoint[], taken: readonly NameBox[], k: number, area: Required<NameArea>): (NameBox & { town: T })[] {
+export function drawTowns<T extends { name: string }>(ctx: CanvasRenderingContext2D, p: Palette, towns: Iterable<TownPoint<T>>, picked: TownPoint<T> | null, grow: number, points: readonly ScreenPoint[], taken: readonly NameBox[], k: number, area: NameArea): (NameBox & { town: T })[] {
   const placed: (NameBox & { town: T })[] = []
   const boxes: NameBox[] = [...taken]
   const alpha = ctx.globalAlpha
@@ -380,6 +322,99 @@ export function drawTowns<T extends { name: string }>(ctx: CanvasRenderingContex
   return placed
 }
 
+// The film's text grid, in 1080 x 1920 units. No cards: the picture darkens toward the bottom edge, and a little toward
+// the top, and the words stand on that. TOP and BOTTOM keep clear of where Instagram and TikTok draw their own interface.
+const EDGE = 80
+const RIGHT = 1080 - EDGE
+/** Names on the map keep under this. */
+const TOP = 240
+const BOTTOM = 1540
+const INNER = RIGHT - EDGE
+const GUTTER = 48
+/** Right edge of the miles, clear of the column of buttons those apps draw low on the right. */
+const MILES_RIGHT = 920
+
+const SMALL = 38
+/** The country over a city, and the unit beside the miles. */
+const OVER = 56
+
+// The place stands at the lower left and the miles at the right, on the same baseline. Sizes are tried in order until the
+// words fit: for a stop, for the trip's title, and for a place that is only passed, which is smaller than a stop.
+const PLACE = [136, 112, 92, 76]
+const TITLE = [112, 92, 76, 64]
+const PASSING = [92, 76, 64]
+const MILES = 112
+
+const small = (weight: number, size = SMALL) => `${weight} ${size}px ${SANS}`
+
+/** Height of the capitals in the font that is set. Space is measured from these, so it looks as equal as it is. */
+const capHeight = (ctx: CanvasRenderingContext2D, letter = 'H') => ctx.measureText(letter).actualBoundingBoxAscent
+
+function displayCap(ctx: CanvasRenderingContext2D, size: number, letter = 'H'): number {
+  ctx.font = `${DISPLAY_WEIGHT} ${size}px ${DISPLAY}`
+  return capHeight(ctx, letter)
+}
+
+function smallCap(ctx: CanvasRenderingContext2D): number {
+  ctx.font = small(500)
+  return capHeight(ctx)
+}
+
+/** Draws a line of display type with the ink of its first letter, not the space beside it, on the left edge. */
+function displayLine(ctx: CanvasRenderingContext2D, text: string, baseline: number, size: number): void {
+  ctx.font = `${DISPLAY_WEIGHT} ${size}px ${DISPLAY}`
+  ctx.textAlign = 'left'
+  displayText(ctx, text, EDGE + ctx.measureText(text[0]).actualBoundingBoxLeft, baseline, size, 'left')
+}
+
+/** Darkens the picture from one edge: an eased rise to nearly full strength at `full`, then level to the edge, so no line shows where it begins. */
+function shade(ctx: CanvasRenderingContext2D, w: number, p: Palette, from: number, full: number, edge: number, strength: number): void {
+  const g = ctx.createLinearGradient(0, from, 0, edge)
+  const rise = (full - from) / (edge - from)
+  for (let i = 0; i <= 12; i++) g.addColorStop((i / 12) * rise, css(p.scrim, 0.86 * strength * smoothstep(0, 1, i / 12)))
+  g.addColorStop(1, css(p.scrim, strength))
+  ctx.fillStyle = g
+  ctx.fillRect(0, Math.min(from, edge), w, Math.abs(edge - from))
+}
+
+/** The first size at which the text takes the fewest lines it can, two at most, or the last size at which every word fits. */
+function setLines(ctx: CanvasRenderingContext2D, text: string, sizes: readonly number[], width: number, most: number): { lines: string[]; size: number } {
+  for (let count = 1; count <= most; count++) {
+    for (const size of sizes) {
+      const lines = wrap(ctx, text, size, width)
+      if (lines.length <= count && lines.every((l) => displayWidth(ctx, l, size) <= width)) return { lines, size }
+    }
+  }
+  const last = sizes[sizes.length - 1]
+  const lines = wrap(ctx, text, last, width)
+  return { lines, size: Math.min(...lines.map((l) => fitDisplay(ctx, l, last, width))) }
+}
+
+/** Space from the baseline of the country to the top of the name under it. */
+const OVER_GAP = 32
+
+/** The place block: a smaller line over the name, standing on the baseline given. Returns where its top is. */
+function placeTop(ctx: CanvasRenderingContext2D, over: string | null, lines: number, size: number, baseline: number): number {
+  const top = baseline - (lines - 1) * size - displayCap(ctx, size)
+  return over ? top - OVER_GAP - displayCap(ctx, OVER) : top
+}
+
+/** Where the words of the closing shot go: the title's lines, the miles by transport, and the top of the lower block. */
+function closingWords(ctx: CanvasRenderingContext2D, film: Film) {
+  const line = smallCap(ctx)
+  const table = (film.milesByMode.length > 1 ? line * 2 + 20 : line) + 64
+  const { lines, size } = film.title === null ? { lines: [], size: 0 } : setLines(ctx, film.title, TITLE, placeWidth(ctx, film), 3)
+  const baseline = BOTTOM - table
+  const top = lines.length ? placeTop(ctx, film.dateRange, lines.length, size, baseline) : baseline
+  return { lines, size, table, baseline, top, line }
+}
+
+/** The width left for the place. On one line with the miles it ends before the widest they will get. */
+function placeWidth(ctx: CanvasRenderingContext2D, film: Film): number {
+  if (film.totalMiles === 0) return INNER
+  return MILES_RIGHT - EDGE - GUTTER - Math.max(steadyWidth(ctx, formatCount(film.totalMiles), MILES), 170)
+}
+
 export function drawOverlay(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -389,221 +424,219 @@ export function drawOverlay(
   p: Palette,
   points: ScreenPoint[],
   streakStrength: number,
-  frost: HTMLCanvasElement,
   beacon: BeaconPoint | null,
+  settled: ScreenPoint[],
 ): void {
   const k = h / 1920
-  const margin = 76 * k
-  const maxText = w - margin * 2
-  // Cards run a little wider than the words, so the words keep the 76 unit margin.
-  const edge = 40 * k
-  const cardWidth = w - edge * 2
-  const card = (y: number, bottom: number, alpha: number, x = edge, width = cardWidth, tint?: number) => glass(ctx, frost, w, h, k, p, x, y * k, width, (bottom - y) * k, alpha, tint)
-
   streaks(ctx, w, h, k, state, p, streakStrength)
 
-  const cardAlpha = state.card ? state.card.alpha : 0
-  const legAlpha = state.leg ? smoothstep(0.02, 0.1, state.leg.u) * (1 - smoothstep(0.9, 0.98, state.leg.u)) : 0
-  // Trip title while the camera dives in.
-  if (state.titleAlpha > 0.01) {
-    const lines = wrap(ctx, film.title, 104 * k, maxText).slice(0, 3)
-    card(262, film.dateRange ? 400 + lines.length * 104 : 344 + lines.length * 104, state.titleAlpha, edge, cardWidth, GLASS_TINT_OVER_SPACE)
-    ctx.globalAlpha = state.titleAlpha
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = css(p.glassText)
-    let y = 400 * k
-    for (const line of lines) {
-      displayText(ctx, line, w / 2, y, 104 * k, 'center')
-      y += 104 * k
+  ctx.save()
+  ctx.scale(k, k)
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  const place = (over: string | null, lines: readonly string[], size: number, baseline: number, alpha: number, overAlpha = alpha) => {
+    if (over && overAlpha > 0.01) {
+      ctx.globalAlpha = overAlpha
+      ctx.fillStyle = css(p.text, 0.86)
+      displayLine(ctx, over, baseline - (lines.length - 1) * size - displayCap(ctx, size) - OVER_GAP, OVER)
     }
-    if (film.dateRange) {
-      ctx.font = `500 ${40 * k}px ${SANS}`
-      ctx.fillStyle = css(p.glassMuted)
-      ctx.fillText(film.dateRange, w / 2, y - 44 * k)
-    }
-    ctx.globalAlpha = 1
+    ctx.globalAlpha = alpha
+    ctx.fillStyle = css(p.text)
+    lines.forEach((l, i) => displayLine(ctx, l, baseline - (lines.length - 1 - i) * size, size))
+  }
+  const wide = placeWidth(ctx, film)
+  const opening = state.titleAlpha > 0.01 && film.title !== null ? setLines(ctx, film.title, PLACE, INNER, 3) : null
+  const stop = state.card && state.card.alpha > 0.01 && state.outroAlpha < 0.01 ? film.stops[state.card.stop] : null
+  const arrival = stop && setLines(ctx, stop.name, PLACE, wide, 2)
+
+  // The dark reaches as high as the words do. It rises and falls with them, so the light never jumps.
+  const usual = placeTop(ctx, 'H', 1, PLACE[0], BOTTOM)
+  let reach = usual
+  const raise = (top: number, alpha: number) => {
+    reach += Math.min(0, top - usual) * alpha
+  }
+  if (opening) raise(placeTop(ctx, film.dateRange, opening.lines.length, opening.size, BOTTOM), state.titleAlpha)
+  if (arrival) raise(placeTop(ctx, 'H', arrival.lines.length, arrival.size, BOTTOM), state.card!.alpha)
+  if (state.outroAlpha > 0.01) raise(closingWords(ctx, film).top, state.outroAlpha)
+  shade(ctx, w / k, p, 520, 0, 0, 0.4)
+  shade(ctx, w / k, p, reach - 340, reach + 130, 1920, 0.84)
+
+  // Opening: the title stands where every place will.
+  if (opening) {
+    place(film.dateRange, opening.lines, opening.size, BOTTOM, state.titleAlpha)
   }
 
-  // Where we are right now, while a leg is in motion.
-  if (state.leg && legAlpha > 0.01) {
+  // On the way: the country, and the city we are nearest. It is timed by the clock and not by the distance, which
+  // hardly moves near a stop, so the name of the stop follows at once.
+  if (state.leg) {
     const leg = film.legs[state.leg.index]
-    const last = leg.track.length - 1
-    const at = Math.round(state.leg.u * last)
-    const sample = leg.track[at]
-    let since = at
-    while (since > 0 && leg.track[since - 1].primary === sample.primary) since--
-    const fresh = smoothstep(0, 1.2, state.leg.u * last - since + 0.5)
-    const size = fitDisplay(ctx, sample.primary, 104 * k, maxText)
-    // The card starts at 232, below the top 12% (230 of 1920) where Instagram draws its own interface.
-    const nameBase = 364 * k + size
-
-    // The marker's name tag first, so the cards sit over it if they ever meet.
-    if (beacon && beacon.y > 620 * k && beacon.y < 1340 * k) {
-      ctx.font = `600 ${34 * k}px ${SANS}`
-      const tagWidth = ctx.measureText(leg.toName).width + 52 * k
-      const tx = Math.min(Math.max(beacon.x - tagWidth / 2, edge), w - edge - tagWidth)
-      const ty = beacon.y - 78 * k
-      ctx.globalAlpha = legAlpha * beacon.alpha
-      ctx.strokeStyle = css(p.ink, 0.9)
-      ctx.lineWidth = 3 * k
-      ctx.beginPath()
-      ctx.moveTo(beacon.x, ty + 60 * k)
-      ctx.lineTo(beacon.x, beacon.y)
-      ctx.stroke()
-      ctx.fillStyle = css(p.accent)
-      ctx.beginPath()
-      ctx.roundRect(tx, ty, tagWidth, 60 * k, LABEL_CORNER * k)
-      ctx.fill()
-      ctx.fillStyle = css(p.ink)
-      ctx.textAlign = 'left'
-      ctx.textBaseline = 'middle'
-      ctx.fillText(leg.toName, tx + 26 * k, ty + 32 * k)
+    const { seconds } = state.leg
+    const end = leg.places[leg.places.length - 1].to
+    const legAlpha = smoothstep(0, 0.3, seconds) * (1 - smoothstep(end - 0.3, end, seconds))
+    // The name of the place ahead, while it is in the open part of the picture. It goes once, before the vehicle gets there.
+    if (beacon) {
+      const y = beacon.y / k
+      const clear = smoothstep(TOP + 160, TOP + 220, y) * (1 - smoothstep(1060, 1140, y))
+      ctx.font = small(600)
+      const wide = ctx.measureText(leg.toName).width
+      ctx.globalAlpha = legAlpha * beacon.alpha * clear * (1 - smoothstep(0.5, 0.62, state.leg.u))
+      outlined(ctx, p, leg.toName, clamp(beacon.x / k - wide / 2, EDGE, RIGHT - wide), y - 40)
     }
-
-    const legTint = leg.mode === 'plane' ? GLASS_TINT_OVER_SPACE : GLASS_TINT
-    card(232, sample.near ? (nameBase + 96 * k) / k : (nameBase + 44 * k) / k, legAlpha, edge, cardWidth, legTint)
-    ctx.globalAlpha = legAlpha
-    pill(ctx, `${MODE_LABEL[leg.mode]} to ${leg.toName}, ${leg.distanceLabel}`, margin, 270 * k, k, p)
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'alphabetic'
-    ctx.globalAlpha = legAlpha * (0.25 + 0.75 * fresh)
-    ctx.fillStyle = css(p.glassText)
-    displayText(ctx, sample.primary, margin, nameBase, size, 'left')
-    if (sample.near) {
-      ctx.font = `500 ${38 * k}px ${SANS}`
-      ctx.fillStyle = css(p.glassMuted)
-      ctx.fillText(`near ${sample.near}`, margin + 4 * k, nameBase + 60 * k)
-    }
-
-    // Odometer: the running total, so every leg visibly adds to the miles.
-    const odo = formatCount(leg.milesBefore + leg.miles * state.leg.u)
-    const odoWidth = steadyWidth(ctx, odo, 150 * k)
-    ctx.font = `500 ${44 * k}px ${SANS}`
-    const unitWidth = ctx.measureText('mi').width
-    ctx.font = `600 ${32 * k}px ${SANS}`
-    const odoCard = Math.max(odoWidth + 16 * k + unitWidth, ctx.measureText('Miles so far').width) + (margin - edge) * 2
-    card(1380, 1616, legAlpha, edge, odoCard)
-    ctx.globalAlpha = legAlpha
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = css(p.glassMuted)
-    ctx.fillText('Miles so far', margin + 4 * k, 1440 * k)
-    ctx.fillStyle = css(p.glassText)
-    steadyNumber(ctx, odo, margin, 1574 * k, 150 * k, 'left')
-    ctx.textAlign = 'left'
-    ctx.font = `500 ${44 * k}px ${SANS}`
-    ctx.fillStyle = css(p.glassMuted)
-    ctx.fillText('mi', margin + odoWidth + 16 * k, 1574 * k)
-    ctx.globalAlpha = 1
+    leg.places.forEach((at, i) => {
+      if (seconds < at.from || seconds >= at.to) return
+      // One name is gone before the next comes. A country that stays does not blink: it moves between its two places,
+      // over the city when there is one and on the line itself when there is not.
+      const before = leg.places[i - 1]
+      const after = leg.places[i + 1]
+      const fadeIn = before ? smoothstep(0, FADE, seconds - at.from) : 1
+      const fadeOut = after ? 1 - smoothstep(-FADE, 0, seconds - at.to) : 1
+      const { lines, size } = setLines(ctx, at.name, PASSING, wide, 2)
+      const spot = (it: PassingPlace) => {
+        const own = setLines(ctx, it.name, PASSING, wide, 2)
+        if (it.over) return { country: it.over, size: OVER, baseline: BOTTOM - (own.lines.length - 1) * own.size - displayCap(ctx, own.size) - OVER_GAP }
+        return own.lines.length === 1 ? { country: it.name, size: own.size, baseline: BOTTOM } : null
+      }
+      const here = spot(at)
+      const from = before ? spot(before) : null
+      const next = after ? spot(after) : null
+      const stays = !!here && from?.country === here.country
+      const nameAlpha = legAlpha * fadeIn * fadeOut
+      if (!here) {
+        place(null, lines, size, BOTTOM, nameAlpha)
+        return
+      }
+      const t = stays ? smoothstep(0, 0.35, seconds - at.from) : 1
+      ctx.globalAlpha = legAlpha * (stays ? 1 : fadeIn) * (next?.country === here.country ? 1 : fadeOut)
+      ctx.fillStyle = css(p.text, at.over ? 0.86 : 1)
+      displayLine(ctx, here.country, lerp(stays ? from!.baseline : here.baseline, here.baseline, t), lerp(stays ? from!.size : here.size, here.size, t))
+      // The city waits until the country is out of its way.
+      if (at.over) place(null, lines, size, BOTTOM, legAlpha * fadeOut * (before ? smoothstep(stays && !before.over ? 0.25 : 0, stays && !before.over ? 0.5 : FADE, seconds - at.from) : 1))
+    })
   }
 
-  // Arrival card: the stop, its country and the date.
-  if (state.card && cardAlpha > 0.01 && state.outroAlpha < 0.01) {
-    const stop = film.stops[state.card.stop]
-    const rise = (1 - cardAlpha) * 36 * k
-    const size = fitDisplay(ctx, stop.name, 128 * k, maxText)
-    // The place leads. Date, country and the stop count follow on one line, the count at the right margin.
-    card(1256 + rise / k, 1270 + (size + 44 * k + rise) / k + 64 + 40, cardAlpha)
-    ctx.globalAlpha = cardAlpha
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = css(p.glassText)
-    displayText(ctx, stop.name, margin, 1270 * k + size + rise, size, 'left')
-    const rowY = 1270 * k + size + 44 * k + rise
-    let x = margin
-    if (stop.date) x += pill(ctx, stop.date, margin, rowY, k, p) + 22 * k
-    ctx.font = `500 ${38 * k}px ${SANS}`
-    ctx.fillStyle = css(p.glassMuted)
-    ctx.textBaseline = 'middle'
-    ctx.fillText(stop.country, x, rowY + 34 * k)
-    ctx.textAlign = 'right'
-    ctx.font = `600 ${32 * k}px ${SANS}`
-    ctx.fillText(`${state.card.stop + 1} of ${film.stops.length}`, w - margin, rowY + 34 * k)
-    ctx.textAlign = 'left'
-    ctx.globalAlpha = 1
+  // At a stop: its country over its name.
+  if (stop && arrival && state.card) {
+    place([stop.country, stop.date].filter(Boolean).join(', '), arrival.lines, arrival.size, BOTTOM + (1 - state.card.alpha) * 28, state.card.alpha)
   }
 
-  // Closing shot: the whole route, labelled, with the totals.
+  // Closing shot: the whole route, named, over the title.
+  let lift = 0
   if (state.outroAlpha > 0.01) {
-    ctx.globalAlpha = state.outroAlpha
-    const lines = wrap(ctx, film.title, 86 * k, maxText).slice(0, 2)
-    // Place names stay out of the title at the top and the mileage block at the bottom.
-    const labelTop = (360 + 90 * (lines.length - 1) + 70) * k
-    const labelBottom = film.totalMiles > 0 ? 1134 * k : 1504 * k
-    // A wide trip pulls the closing shot back until black space shows round the globe, so its cards take the firmer tint.
-    const outroTint = state.cam.dist > 1 ? GLASS_TINT_OVER_SPACE : GLASS_TINT
-    card(246, film.dateRange ? 362 + lines.length * 90 : 314 + lines.length * 90, state.outroAlpha, edge, cardWidth, outroTint)
-    // The totals card ends at 1632, above the bottom 15% where Instagram draws its own interface.
-    card(film.totalMiles > 0 ? 1164 : 1534, 1632, state.outroAlpha, edge, cardWidth, outroTint)
-    drawPlaceNames(ctx, film, p, points, k, state.stopReveal, { right: w - margin * 0.5, top: labelTop, bottom: labelBottom, gap: 30 * k })
-
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = css(p.glassText)
-    let y = 360 * k
-    for (const line of lines) {
-      displayText(ctx, line, w / 2, y, 86 * k, 'center')
-      y += 90 * k
-    }
-    if (film.dateRange) {
-      ctx.font = `450 ${38 * k}px ${SANS}`
-      ctx.fillStyle = css(p.glassMuted)
-      ctx.fillText(film.dateRange, w / 2, y - 38 * k)
-    }
-
-    // The total is the point of the closing card: it counts up, then the bar shows how it was travelled.
-    const grow = easeOutCubic(state.outroAlpha)
-    // A single stop has no journey, so there are no miles to show.
-    if (film.totalMiles > 0) {
-    ctx.fillStyle = css(p.glassMuted)
-    ctx.font = `600 ${32 * k}px ${SANS}`
-    ctx.fillText('Miles travelled', w / 2, 1226 * k)
-    ctx.fillStyle = css(p.glassText)
-    steadyNumber(ctx, formatCount(film.totalMiles * grow), w / 2, 1404 * k, 184 * k, 'center')
-
-      const barWidth = maxText - 96 * k
-      const barLeft = (w - barWidth) / 2
-      const barHeight = 18 * k
-      const gap = 6 * k
-      let x = barLeft
-      film.milesByMode.forEach((m, i) => {
-        const full = (m.miles / film.totalMiles) * (barWidth - gap * (film.milesByMode.length - 1))
-        const width = Math.max(barHeight, full) * grow
-        ctx.fillStyle = css(p.glassText, MODE_SHADE[i])
-        ctx.beginPath()
-        ctx.roundRect(x, 1450 * k, width, barHeight, barHeight / 2)
-        ctx.fill()
-        x += Math.max(barHeight, full) + gap
-      })
-
-      // Legend: one swatch and figure per mode, centred as a row.
-      // It arrives after the number has mostly counted up, so the eye reads total first, breakdown second.
-      const late = smoothstep(0.7, 1, state.outroAlpha)
-      ctx.globalAlpha = state.outroAlpha * late
-      ctx.font = `450 ${34 * k}px ${SANS}`
-      const dot = 20 * k
-      const items = film.milesByMode.map((m) => `${MODE_LABEL[m.mode]} ${formatCount(m.miles)}`)
-      const widths = items.map((t) => dot + 12 * k + ctx.measureText(t).width)
-      const spacing = 36 * k
-      let lx = (w - (widths.reduce((a, c) => a + c, 0) + spacing * (items.length - 1))) / 2
-      ctx.textAlign = 'left'
-      ctx.textBaseline = 'middle'
-      items.forEach((text, i) => {
-        ctx.fillStyle = css(p.glassText, MODE_SHADE[i])
-        ctx.fillRect(lx, 1510 * k, dot, dot)
-        ctx.fillStyle = css(p.glassMuted)
-        ctx.fillText(text, lx + dot + 12 * k, 1522 * k)
-        lx += widths[i] + spacing
+    // The miles rise first, and the title comes once they are in place.
+    const alpha = smoothstep(0.5, 1, state.outroAlpha)
+    const { lines, size, table, baseline, line } = closingWords(ctx, film)
+    const units = (at: ScreenPoint[]) => at.map((q) => ({ ...q, x: q.x / k, y: q.y / k }))
+    closingNames(ctx, film, p, units(points), units(settled), alpha, state.stopReveal, closingBand(ctx, film))
+    if (lines.length) place(film.dateRange, lines, size, baseline, alpha)
+    lift = table
+    const modes = film.milesByMode
+    ctx.globalAlpha = alpha * smoothstep(0.6, 1, alpha)
+    ctx.textAlign = 'left'
+    // One way of travelling needs no split: its miles are the total.
+    if (modes.length < 2) {
+      const facts = [...film.stats.map((st) => `${st.value} ${st.label}`), ...modes.map((m) => `all by ${MODE_LABEL[m.mode].toLowerCase()}`)]
+      ctx.font = small(500)
+      ctx.fillStyle = css(p.text, 0.86)
+      ctx.fillText(facts.join(', '), EDGE, BOTTOM)
+    } else {
+      const columns = [...modes.map((m) => [formatCount(m.miles), MODE_LABEL[m.mode]]), ...film.stats.map((st) => [st.value, st.label[0].toUpperCase() + st.label.slice(1)])]
+      columns.forEach(([value, label], i) => {
+        const x = EDGE + (i * INNER) / Math.max(4, columns.length)
+        ctx.font = small(650)
+        ctx.fillStyle = css(p.text)
+        ctx.fillText(value, x, BOTTOM - line - 20)
+        ctx.font = small(500)
+        ctx.fillStyle = css(p.text, 0.86)
+        ctx.fillText(label, x, BOTTOM)
       })
     }
-
-    ctx.globalAlpha = state.outroAlpha * smoothstep(0.7, 1, state.outroAlpha)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = css(p.glassMuted)
-    ctx.font = `600 ${32 * k}px ${SANS}`
-    ctx.fillText(film.stats.map((st) => `${st.value} ${st.label}`).join(', '), w / 2, 1590 * k)
-    ctx.globalAlpha = 1
   }
+
+  // The miles run through the whole film. They come in as the first leg begins and never leave.
+  const milesAlpha = smoothstep(0.01, 0.06, state.legProgress[0] ?? 0)
+  if (milesAlpha > 0.01) {
+    const miles = film.legs.reduce((sum, leg, i) => sum + leg.miles * (state.legProgress[i] ?? 0), 0)
+    const baseline = BOTTOM - lift * smoothstep(0, 0.5, state.outroAlpha)
+    const figure = displayCap(ctx, MILES, '0')
+    ctx.globalAlpha = milesAlpha
+    ctx.fillStyle = css(p.text)
+    steadyNumber(ctx, formatCount(miles), MILES_RIGHT, baseline, MILES, 'right')
+    // The unit stands over the figure, as the country does over the city.
+    ctx.font = `${DISPLAY_WEIGHT} ${OVER}px ${DISPLAY}`
+    ctx.textAlign = 'right'
+    ctx.fillText('miles', MILES_RIGHT, baseline - figure - OVER_GAP)
+    ctx.textAlign = 'left'
+  }
+  ctx.restore()
+}
+
+/** Seconds for one name to give way to the next. */
+const FADE = 0.22
+
+/** The open part of the closing shot, in 1080 x 1920 units. The camera puts the route in the middle of it. */
+export function closingBand(ctx: CanvasRenderingContext2D, film: Film): { top: number; bottom: number } {
+  const words = closingWords(ctx, film)
+  const miles = words.baseline - displayCap(ctx, MILES, '0') - OVER_GAP - displayCap(ctx, OVER)
+  return { top: TOP, bottom: (film.totalMiles > 0 ? Math.min(words.top, miles) : words.top) - 40 }
+}
+
+/** A name on the map itself: light letters with a dark edge, so it reads over any ground. */
+function outlined(ctx: CanvasRenderingContext2D, p: Palette, text: string, x: number, y: number): void {
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 13
+  ctx.strokeStyle = css(p.scrim, 0.9)
+  ctx.fillStyle = css(p.text)
+  ctx.strokeText(text, x, y)
+  ctx.fillText(text, x, y)
+}
+
+/**
+ * The stops' names on the closing shot. Stops can be close together there, so a name may go to either side of its pin,
+ * over it or under it. Its place is chosen from where the pins come to rest, so it never hops while the camera moves.
+ */
+function closingNames(ctx: CanvasRenderingContext2D, film: Film, p: Palette, points: ScreenPoint[], settled: ScreenPoint[], alpha: number, reveal: readonly number[], band: { top: number; bottom: number }): void {
+  type Spot = { stop: number; align: CanvasTextAlign; dx: number; dy: number; x0: number; x1: number; y: number }
+  const half = smallCap(ctx) / 2
+  ctx.font = small(600)
+  const stops = film.stops.map((_, i) => i).filter((i) => settled[i].visible && film.stops.findIndex((s) => s.name === film.stops[i].name) === i)
+  const spots = stops.map((stop) => {
+    const { x, y } = settled[stop]
+    const wide = ctx.measureText(film.stops[stop].name).width
+    const all: Spot[] = [
+      { stop, align: 'left', dx: 40, dy: 0, x0: x + 40, x1: x + 40 + wide, y },
+      { stop, align: 'right', dx: -40, dy: 0, x0: x - 40 - wide, x1: x - 40, y },
+      { stop, align: 'center', dx: 0, dy: -64, x0: x - wide / 2, x1: x + wide / 2, y: y - 64 },
+      { stop, align: 'center', dx: 0, dy: 64, x0: x - wide / 2, x1: x + wide / 2, y: y + 64 },
+    ]
+    return all
+      .filter((s) => s.x0 >= EDGE && s.x1 <= 1080 - EDGE && s.y - half >= band.top + 24 && s.y + half <= band.bottom - 24)
+      .filter((s) => !settled.some((q, i) => i !== stop && q.visible && Math.hypot(q.x - x, q.y - y) > 1 && q.x > s.x0 - 40 && q.x < s.x1 + 40 && Math.abs(q.y - s.y) < 48))
+      .map((s) => ({ ...s, cost: routeUnder(settled, settled[stop], s, 28) }))
+  })
+  // Which names fit depends on who chooses first, so each stop gets a turn at that. The best set names the most places over the least route.
+  let best: { names: Spot[]; cost: number } = { names: [], cost: Infinity }
+  for (let first = 0; first < Math.min(stops.length, 8); first++) {
+    const names: Spot[] = []
+    let cost = 0
+    for (let n = 0; n < spots.length; n++) {
+      const free = spots[(first + n) % spots.length].filter((s) => !names.some((o) => s.x0 < o.x1 + 24 && s.x1 > o.x0 - 24 && Math.abs(s.y - o.y) < 52))
+      if (free.length === 0) {
+        cost += 1000
+        continue
+      }
+      const pick = free.reduce((a, b) => (b.cost < a.cost ? b : a))
+      names.push(pick)
+      cost += pick.cost
+    }
+    if (cost < best.cost) best = { names, cost }
+  }
+  for (const { stop, align, dx, dy } of best.names) {
+    const at = points[stop]
+    if (!at.visible) continue
+    // A name comes up with its pin.
+    ctx.globalAlpha = alpha * clamp(reveal[stop], 0, 1)
+    ctx.textAlign = align
+    outlined(ctx, p, film.stops[stop].name, at.x + dx, at.y + dy + half)
+  }
+  ctx.textAlign = 'left'
 }

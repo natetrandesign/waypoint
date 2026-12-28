@@ -62,12 +62,8 @@ export interface Palette {
   text: Oklch
   textMuted: Oklch
   scrim: Oklch
-  pill: Oklch
-  pillText: Oklch
-  /** Frosted cards behind the words in the film: the tint laid over the blurred map, and the text on it. */
-  glass: Oklch
-  glassText: Oklch
-  glassMuted: Oklch
+  /** The satellite world of the film: water from the shallows down, the green that plants lean toward, and the air. */
+  world?: { shallow: Oklch; sea: Oklch; deep: Oklch; leaf: Oklch; air: Oklch; high: Oklch }
   /** Only for the map behind the app's own screens. The film never has it. */
   night?: {
     /** Lit towns and lit roads. */
@@ -109,11 +105,14 @@ export const PALETTES: Record<string, Palette> = {
     text: [0.97, 0.02, 98],
     textMuted: [0.86, 0.03, 240],
     scrim: [0.12, 0.028, 262],
-    pill: INK,
-    pillText: [0.985, 0.008, 90],
-    glass: [0.985, 0.008, 90],
-    glassText: INK,
-    glassMuted: [0.3, 0.04, 255],
+    world: {
+      shallow: [0.8, 0.085, 202],
+      sea: [0.57, 0.11, 234],
+      deep: [0.38, 0.095, 247],
+      leaf: [0.7, 0.13, 138],
+      air: [0.84, 0.065, 236],
+      high: [0.5, 0.14, 255],
+    },
   },
   dusk: {
     id: 'dusk',
@@ -140,11 +139,14 @@ export const PALETTES: Record<string, Palette> = {
     text: [0.975, 0.03, 98],
     textMuted: [0.86, 0.04, 222],
     scrim: [0.25, 0.05, 250],
-    pill: INK,
-    pillText: [0.985, 0.008, 90],
-    glass: [0.985, 0.008, 90],
-    glassText: INK,
-    glassMuted: [0.3, 0.04, 255],
+    world: {
+      shallow: [0.74, 0.08, 205],
+      sea: [0.52, 0.09, 238],
+      deep: [0.34, 0.08, 252],
+      leaf: [0.64, 0.1, 146],
+      air: [0.84, 0.06, 40],
+      high: [0.48, 0.12, 285],
+    },
   },
 }
 
@@ -155,6 +157,7 @@ export const PALETTES: Record<string, Palette> = {
  */
 export const NIGHT: Palette = {
   ...PALETTES.daylight,
+  world: undefined,
   id: 'night',
   label: 'Night',
   skyTop: [0.13, 0.03, 268],

@@ -92,6 +92,12 @@ describe('places and titles', () => {
   it('does not count the return home as a new place', () => {
     expect(placeCount(loop)).toBe(2)
   })
+  it('keeps the words of a title that is left off', () => {
+    const off = tripReducer(SAMPLE_TRIP, { type: 'showTitle', show: false })
+    expect(off).toEqual({ ...SAMPLE_TRIP, showTitle: false })
+    expect(tripReducer(off, { type: 'showTitle', show: true })).toEqual(SAMPLE_TRIP)
+  })
+
   it('names an untitled trip from its stops', () => {
     expect(autoTitle(loop)).toBe('San Francisco round trip')
     expect(autoTitle(loop.slice(0, 2))).toBe('San Francisco to Tokyo')
